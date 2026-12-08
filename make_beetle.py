@@ -164,11 +164,11 @@ def pron_mod(p):
 def on_head(p, dz=0.0):
     """頭上的小構造：跟著頭一起抬高、仰起。"""
     x, y, z = p
-    return (x, y, z + 12 + 0.32 * (y - 96) + dz)
+    return (x, y, z + 14 + 0.32 * (y - 96) + dz)
 
 
 # 鞘翅：高拱、U 字形 (肩膀方、尾端圓)
-superquad("elytra", (0, 29, 21), (24.5, 30, 14), a_front=3.6, a_back=2.3, b=2.2,
+superquad("elytra", (0, 29, 21), (24.5, 30, 14), a_front=3.6, a_back=2.3, b=2.8,
           z_low=11, taper_back=0.06, mod=elytra_mod)
 # 鞘翅側緣的唇邊
 superquad("elytra_rim", (0, 29.3, 20.6), (25.3, 30.6, 1.0), a_front=3.6, a_back=2.3, b=2.0,
@@ -176,13 +176,13 @@ superquad("elytra_rim", (0, 29.3, 20.6), (25.3, 30.6, 1.0), a_front=3.6, a_back=
 # 中胸 (前胸和鞘翅之間的細腰)
 ellipsoid("mesothorax", (0, 59.5, 20), (14, 5, 8))
 # 前胸背板：寬、側緣銳利
-superquad("pronotum", (0, 72, 22), (31.5, 12.5, 9), a_front=3.2, a_back=2.6, b=1.7,
+superquad("pronotum", (0, 72, 22), (31.5, 12.5, 9.5), a_front=4.0, a_back=3.0, b=2.0,
           z_low=9, taper_front=0.03, taper_back=0.12, mod=pron_mod)
 # 頸
-ellipsoid("neck", (0, 85, 22), (18, 4.5, 6.5))
+ellipsoid("neck", (0, 85, 24), (18, 4.5, 7.5))
 # 頭：平扁的大板子，前端較寬
-superquad("head", (0, 96, 25), (28, 12.5, 7.5), a_front=4.5, a_back=3.0, b=2.4,
-          z_low=7, taper_front=-0.06, taper_back=0.06, mod=head_mod)
+superquad("head", (0, 96, 27), (28, 12.5, 9), a_front=4.5, a_back=3.0, b=2.6,
+          z_low=9, taper_front=-0.06, taper_back=0.06, mod=head_mod)
 # 腹面 (胸部、腹部)，讓腳的根部有地方接
 ellipsoid("sternum", (0, 62, 15), (14, 16, 5.5))
 ellipsoid("abdomen", (0, 32, 15.5), (19, 28, 6))
@@ -190,35 +190,32 @@ ellipsoid("abdomen", (0, 32, 15.5), (19, 28, 6))
 # 頭的細節
 for s, t in ((1, "R"), (-1, "L")):
     ellipsoid(f"canthus_{t}", mirror(on_head((28.3, 102.5, 12.8), 0.6), s), (4.5, 6.5, 2.2))
-    ellipsoid(f"eye_{t}", mirror(on_head((29.3, 94.5, 11.8), 1.0), s), (2.6, 3.0, 2.8))
-for i, x in enumerate((0, 5.5, -5.5)):
-    ellipsoid(f"clypeus_{i}", on_head((x, 109 - abs(x) * 0.1, 11.5)), (2.3, 2.3, 1.8))
-tube("head_ridge", [on_head(p, 2.0) for p in ((-23, 105, 15.2), (0, 106, 15.6), (23, 105, 15.2))],
-     [1.3, 1.5, 1.3], sides=12)
+    ellipsoid(f"eye_{t}", mirror(on_head((28.6, 94.5, 11.8), 0.5), s), (2.2, 2.6, 2.4))
+ellipsoid("clypeus", on_head((0, 108.5, 11.5)), (6.0, 2.6, 1.8))
 
 # ====================================================================== 大顎
 for s, t in ((1, "R"), (-1, "L")):
-    path = [(15, 104, 26.5), (21, 113, 28.2), (26, 122, 29.6), (28, 131, 30.6),
-            (26.5, 139, 31.0), (22, 145, 30.6), (16.5, 148, 29.8)]
+    path = [(15, 104, 28.5), (21, 113, 30.2), (26, 122, 31.6), (28, 131, 32.6),
+            (26.5, 139, 33.0), (22, 145, 32.6), (16.5, 148, 31.8)]
     tube(f"mandible_{t}", [mirror(p, s) for p in path],
          [6.5, 6.3, 5.7, 4.9, 4.0, 2.8, 1.4], sides=28, squash_z=0.5)
-    ellipsoid(f"mandible_tip_{t}", mirror((16.5, 148, 29.8), s), (1.4, 1.4, 0.8))
+    ellipsoid(f"mandible_tip_{t}", mirror((16.5, 148, 31.8), s), (1.4, 1.4, 0.8))
     # 內側的齒：基部小齒、中段大齒、前段兩顆小鋸齒
     for i, (b0, b1, r0, r1) in enumerate((
-            ((17, 112, 28.0), (12.5, 114.5, 28.0), 2.4, 0.8),
-            ((23, 123, 29.7), (16, 128, 30.2), 3.4, 0.9),
-            ((24.5, 132, 30.6), (20, 135.5, 30.8), 1.8, 0.6),
-            ((24, 138.5, 30.9), (19, 141.5, 31.0), 1.6, 0.55))):
+            ((17, 112, 30.0), (12.5, 114.5, 30.0), 2.4, 0.8),
+            ((23, 123, 31.7), (16, 128, 32.2), 3.4, 0.9),
+            ((24.5, 132, 32.6), (20, 135.5, 32.8), 1.8, 0.6),
+            ((24, 138.5, 32.9), (19, 141.5, 33.0), 1.6, 0.55))):
         spike(f"mand_tooth_{t}{i}", mirror(b0, s), mirror(b1, s), r0, r1, squash_z=0.6)
 
 # ====================================================================== 觸角：柄節 + 膝狀轉折 + 鞭節 + 鰓片錘節
 for s, t in ((1, "R"), (-1, "L")):
-    tube(f"scape_{t}", [mirror(p, s) for p in ((24, 100, 23.5), (31, 103, 24.5), (38, 104.5, 25))],
+    tube(f"scape_{t}", [mirror(p, s) for p in ((24, 100, 25.5), (31, 103, 26.5), (38, 104.5, 27))],
          [1.8, 1.6, 1.5], sides=14)
-    ellipsoid(f"elbow_{t}", mirror((38, 104.5, 25), s), (1.6, 1.6, 1.6))
-    beads(f"funicle_{t}", mirror((38, 104.5, 25), s), mirror((45, 113, 23), s), 4, 1.25, 0.95)
-    end = Vector((45, 113, 23))
-    d = (end - Vector((38, 104.5, 25))).normalized()
+    ellipsoid(f"elbow_{t}", mirror((38, 104.5, 27), s), (1.6, 1.6, 1.6))
+    beads(f"funicle_{t}", mirror((38, 104.5, 27), s), mirror((45, 113, 25), s), 4, 1.25, 0.95)
+    end = Vector((45, 113, 25))
+    d = (end - Vector((38, 104.5, 27))).normalized()
     ang = math.degrees(math.atan2(d.y, d.x)) - 90
     for i in range(3):
         c = end + d * (0.6 + 1.2 * i)
@@ -314,7 +311,7 @@ mat.use_nodes = True
 bsdf = mat.node_tree.nodes["Principled BSDF"]
 bsdf.inputs["Base Color"].default_value = (0.012, 0.010, 0.010, 1)
 bsdf.inputs["Roughness"].default_value = 0.38
-bsdf.inputs["Coat Weight"].default_value = 0.4
+bsdf.inputs["Coat Weight"].default_value = 0.25
 bsdf.inputs["Coat Roughness"].default_value = 0.15
 beetle.data.materials.append(mat)
 
@@ -339,7 +336,7 @@ bpy.ops.mesh.primitive_plane_add(size=4000, location=(0, 0, -0.01))
 ground = bpy.context.active_object
 gm = bpy.data.materials.new("ground")
 gm.use_nodes = True
-gm.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.45, 0.5, 0.42, 1)
+gm.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.35, 0.38, 0.32, 1)
 gm.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.85
 ground.data.materials.append(gm)
 
@@ -347,7 +344,7 @@ world = bpy.data.worlds.new("w")
 scene.world = world
 world.use_nodes = True
 world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.9, 0.93, 0.95, 1)
-world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.3
+world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.12
 
 
 def add_light(name, loc, energy, size):
