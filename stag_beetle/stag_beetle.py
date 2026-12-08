@@ -852,21 +852,26 @@ def spike(part, mat, base, direction, length, r0, bend=(0, 0, -1), bend_amt=0.15
          M=14, tip1=0.004)
 
 
+LEG_THICK = 2.0   # cross-section scale of all legs (joint positions unchanged)
+
+
 def leg(name, coxa, f0, knee, t1, tarsus, femur_r, tibia_r, front=False):
     part = Part(name)
+    S = LEG_THICK
+    femur_r, tibia_r = femur_r * S, tibia_r * S
     coxa, f0, knee, t1 = map(lambda v: np.array(v, float), (coxa, f0, knee, t1))
     lift = np.array([0, 0, LIFT])
     coxa, f0, knee = coxa + lift, f0 + lift, knee + lift
     # coxa + trochanter
-    ellipsoid(part, "Chitin_Leg", coxa, (0.18, 0.15, 0.12), axis=f0 - coxa, K=32, M=18)
+    ellipsoid(part, "Chitin_Leg", coxa, (0.18 * S, 0.15 * S, 0.12 * S), axis=f0 - coxa, K=32, M=18)
     ellipsoid(part, "Chitin_Leg", (coxa + f0) / 2 + np.array([0, 0, -0.02]),
-              (0.13, 0.085, 0.075), axis=f0 - coxa, K=24, M=14)
+              (0.13 * S, 0.085 * S, 0.075 * S), axis=f0 - coxa, K=24, M=14)
     # femur: flattened, bowed upward
     fmid = (f0 + knee) / 2 + np.array([0, 0, 0.08])
     tube(part, "Chitin_Leg", [f0, fmid, knee],
          lambda s: femur_r * (0.78 + 0.32 * math.sin(math.pi * s) ** 0.6) * (1 - 0.15 * s),
          K=40, flat=0.62)
-    ellipsoid(part, "Joint_Membrane", knee, (0.075, 0.07, 0.07), K=20, M=12)
+    ellipsoid(part, "Joint_Membrane", knee, (0.075 * S, 0.07 * S, 0.07 * S), K=20, M=12)
 
     # tibia: widens distally; outer edge armed with teeth (fossorial fore tibia)
     tdir = t1 - knee
@@ -876,12 +881,12 @@ def leg(name, coxa, f0, knee, t1, tarsus, femur_r, tibia_r, front=False):
     mid = 10
     oa = math.atan2(np.dot(outward, B[mid]), np.dot(outward, N[mid]))
     if front:
-        bumps = [(s, 0.05, 0.05 + 0.015 * k, oa, 0.55)
+        bumps = [(s, 0.05 * S, (0.05 + 0.015 * k) * S, oa, 0.55)
                  for k, s in enumerate((0.45, 0.58, 0.70, 0.81, 0.92))]
-        bumps.append((0.985, 0.07, 0.08, oa + 0.6, 0.6))
-        bumps.append((0.985, 0.07, 0.08, oa - 0.6, 0.6))
+        bumps.append((0.985, 0.07 * S, 0.08 * S, oa + 0.6, 0.6))
+        bumps.append((0.985, 0.07 * S, 0.08 * S, oa - 0.6, 0.6))
     else:
-        bumps = [(0.5, 0.05, 0.04, oa, 0.5), (0.72, 0.05, 0.045, oa, 0.5)]
+        bumps = [(0.5, 0.05 * S, 0.04 * S, oa, 0.5), (0.72, 0.05 * S, 0.045 * S, oa, 0.5)]
     tmid = (knee + t1) / 2 + np.cross(tdir, [0, 0, 1]) * 0.0 + np.array([0, 0, 0.04])
     tube(part, "Chitin_Leg", [knee, tmid, t1],
          lambda s: tibia_r * (0.62 + 0.48 * s ** 1.2), K=40, flat=0.8, bumps=bumps)
@@ -894,16 +899,17 @@ def leg(name, coxa, f0, knee, t1, tarsus, femur_r, tibia_r, front=False):
         ang = oa + (0.9 if k % 2 else -0.9)
         dvec = math.cos(ang) * Nt[i] + math.sin(ang) * Bt[i]
         base = Ct[i] + dvec * r * 0.85
-        spike(part, "Chitin_Leg", base, dvec + Tt[i] * 1.2, 0.05, 0.012)
+        spike(part, "Chitin_Leg", base, dvec + Tt[i] * 1.2, 0.05 * S, 0.012 * S)
     # apical spurs
     tar = np.array(tarsus[1], float) - t1
     for sgn in (-1, 1):
         dvec = tar / np.linalg.norm(tar) + sgn * 0.5 * Nt[-1] - 0.3 * Bt[-1]
-        spike(part, "Chitin_Leg", t1 + Nt[-1] * sgn * 0.03, dvec, 0.12, 0.020)
-    ellipsoid(part, "Joint_Membrane", t1, (0.05, 0.05, 0.05), K=16, M=10)
+        spike(part, "Chitin_Leg", t1 + Nt[-1] * sgn * 0.03 * S, dvec, 0.12 * S, 0.020 * S)
+    ellipsoid(part, "Joint_Membrane", t1, (0.05 * S, 0.05 * S, 0.05 * S), K=16, M=10)
 
     # tarsus: 5 segments, last one long, ending in a pair of claws
-    poly, _ = resample(catmull_rom([t1] + [np.array(p, float) for p in tarsus[1:]]), 400)
+    up = np.array([0, 0, 0.045 * (S - 1)])
+    poly, _ = resample(catmull_rom([t1] + [np.array(p, float) + up for p in tarsus[1:]]), 400)
     seglen = np.linalg.norm(np.diff(poly, axis=0), axis=1)
     cum = np.concatenate([[0], np.cumsum(seglen)])
     total = cum[-1]
@@ -912,14 +918,14 @@ def leg(name, coxa, f0, knee, t1, tarsus, femur_r, tibia_r, front=False):
         a, b = fracs[k] * total, fracs[k + 1] * total
         sel = np.linspace(a + 0.008, b, 8)
         pts = np.stack([np.interp(sel, cum, poly[:, j]) for j in range(3)], 1)
-        r0 = 0.050 if k < 4 else 0.042
+        r0 = (0.050 if k < 4 else 0.042) * S
         tube(part, "Chitin_Tarsus", pts,
              lambda s, r0=r0: r0 * (0.65 + 0.45 * s ** 1.5 - 0.15 * (s > 0.92)),
              K=20, flat=0.85, M=24)
         # tiny ventral setae pads (golden) at segment ends
         if k < 4:
-            ellipsoid(part, "Setae_Orange", pts[-1] + np.array([0, 0, -0.025]),
-                      (0.025, 0.03, 0.012), axis=pts[-1] - pts[-2], K=12, M=8)
+            ellipsoid(part, "Setae_Orange", pts[-1] + np.array([0, 0, -0.025 * S]),
+                      (0.025 * S, 0.03 * S, 0.012 * S), axis=pts[-1] - pts[-2], K=12, M=8)
     tip = poly[-1]
     tdir2 = (poly[-1] - poly[-12])
     tdir2 /= np.linalg.norm(tdir2)
@@ -927,11 +933,11 @@ def leg(name, coxa, f0, knee, t1, tarsus, femur_r, tibia_r, front=False):
     lat /= np.linalg.norm(lat)
     for sgn in (-1, 1):
         p0 = tip - tdir2 * 0.01
-        p1 = tip + tdir2 * 0.07 + lat * sgn * 0.035 + np.array([0, 0, 0.005])
-        p2 = tip + tdir2 * 0.12 + lat * sgn * 0.055 + np.array([0, 0, -0.035])
-        p3 = tip + tdir2 * 0.13 + lat * sgn * 0.06 + np.array([0, 0, -0.08])
+        p1 = tip + (tdir2 * 0.07 + lat * sgn * 0.035 + np.array([0, 0, 0.005])) * S
+        p2 = tip + (tdir2 * 0.12 + lat * sgn * 0.055 + np.array([0, 0, -0.035])) * S
+        p3 = tip + (tdir2 * 0.13 + lat * sgn * 0.06 + np.array([0, 0, -0.08])) * S
         tube(part, "Chitin_Mandible", [p0, p1, p2, p3],
-             lambda s: 0.016 * (1 - s) ** 0.8 + 0.002, K=12, M=24, tip1=0.005)
+             lambda s: (0.016 * (1 - s) ** 0.8 + 0.002) * S, K=12, M=24, tip1=0.005)
     build_object(part, mirror=True)
 
 
