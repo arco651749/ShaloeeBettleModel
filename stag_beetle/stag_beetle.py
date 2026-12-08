@@ -1035,6 +1035,63 @@ def setup_scene(samples):
     return cams
 
 
+
+# --------------------------------------------------------------------------
+# reference images (Tripo screenshots) as image empties
+# --------------------------------------------------------------------------
+REFERENCES = [
+    # file, location, rotation (deg), display size, align?  (aligned = scaled to the model)
+    # top: mandible tip (row 33) .. elytral apex (row 595) = 562 px -> 8.325 cm
+    ("tripo_top.png", (0.0, 0.048, -0.02), (0, 0, 0), 701 * 0.01481, True),
+    # front: seen from +Y (Ctrl+Numpad1), body centre at column ~600, belly at row ~290
+    ("tripo_front.png", ((600 - 486) * 0.0055, 7.5, 0.71), (90, 0, 180), 972 * 0.0055, True),
+]
+GALLERY = ["tripo_top_head.png", "tripo_top_elytra.png", "tripo_ventral_front.png",
+           "tripo_ventral_rear.png", "tripo_side_oblique.png",
+           "tripo_side_head_oblique.png", "tripo_side_elytra_oblique.png"]
+
+
+def add_references():
+    folder = os.path.join(HERE, "reference")
+    if not os.path.isdir(folder):
+        return
+    coll = bpy.data.collections.new("Reference")
+    bpy.context.scene.collection.children.link(coll)
+
+    def image_empty(name, path, loc, rot, size, axis_only):
+        img = bpy.data.images.load(path, check_existing=True)
+        img.pack()
+        ob = bpy.data.objects.new("Ref_" + name, None)
+        ob.empty_display_type = "IMAGE"
+        ob.data = img
+        ob.empty_display_size = size
+        ob.empty_image_offset = (-0.5, -0.5)
+        ob.location = loc
+        ob.rotation_euler = [math.radians(a) for a in rot]
+        ob.use_empty_image_alpha = True
+        ob.color[3] = 0.6
+        ob.show_empty_image_only_axis_aligned = axis_only
+        ob.show_empty_image_perspective = not axis_only
+        ob.hide_render = True
+        ob.hide_select = axis_only
+        coll.objects.link(ob)
+        return ob
+
+    for f, loc, rot, size, _ in REFERENCES:
+        path = os.path.join(folder, f)
+        if os.path.exists(path):
+            image_empty(os.path.splitext(f)[0], path, loc, rot, size, True)
+    # board of the other views, standing behind the model (+X side), 5 cm tall each
+    x = 6.0
+    for i, f in enumerate(GALLERY):
+        path = os.path.join(folder, f)
+        if not os.path.exists(path):
+            continue
+        col, row = i % 4, i // 4
+        image_empty(os.path.splitext(f)[0], path,
+                    (x, -7.5 + col * 5.5, 3.0 + (1 - row) * 5.5), (90, 0, 90), 5.0, False)
+
+
 def render_all(cams, percent=100, only=None):
     sc = bpy.context.scene
     sc.render.resolution_percentage = percent
@@ -1085,6 +1142,7 @@ def main():
     mouthparts()
     legs()
 
+    add_references()
     cams = setup_scene(samples)
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, "stag_beetle.blend"),
                                 compress=True)
