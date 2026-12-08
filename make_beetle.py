@@ -13,8 +13,9 @@ import bmesh
 import bpy
 from mathutils import Vector
 
+FINAL_SCALE = 0.72  # 整體縮小，最後約 110 mm 長
 OUT = os.path.dirname(os.path.abspath(__file__))
-VOXEL = 0.55  # 融合網格的精細度 (mm)，越小越細但越慢
+VOXEL = 0.5  # 融合網格的精細度 (mm)，越小越細但越慢
 
 # ---------------------------------------------------------------- 場景清理
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -38,7 +39,7 @@ def new_obj(name, bm):
 
 
 # ---------------------------------------------------------------- 形狀工具
-def ellipsoid(name, center, scale, seg=64, rings=48, poles_on_y=True, mod=None):
+def ellipsoid(name, center, scale, seg=64, rings=48, poles_on_y=True, mod=None, z_low=None):
     """橢球。poles_on_y 讓經線沿著身體長軸 (Y)，方便刻中縫。"""
     bm = bmesh.new()
     bmesh.ops.create_uvsphere(bm, u_segments=seg, v_segments=rings, radius=1.0)
@@ -49,36 +50,30 @@ def ellipsoid(name, center, scale, seg=64, rings=48, poles_on_y=True, mod=None):
         v.co.x *= scale[0]
         v.co.y *= scale[1]
         v.co.z *= scale[2]
+        if z_low is not None and v.co.z < 0:
+            v.co.z *= z_low / scale[2]
         if mod:
             mod(v)
         v.co += Vector(center)
     return new_obj(name, bm)
 
 
-def rounded_block(name, center, size, taper_front=0.0, taper_back=0.0, bevel=0.35):
-    """圓角方塊 (前胸用)。size = 半寬/半長/半高；taper 讓前/後端變窄。"""
+def rounded_block(name, center, size, taper_front=0.0, taper_back=0.0, n=3.5, z_low=None):
+    """圓角方塊 (superellipsoid)。size = 半寬/半長/半高；n 越大越方 (2 = 橢球)。
+    taper 讓前/後端變窄。"""
     bm = bmesh.new()
-    bmesh.ops.create_cube(bm, size=2.0)
-    bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=6, use_grid_fill=True)
+    bmesh.ops.create_uvsphere(bm, u_segments=96, v_segments=64, radius=1.0)
     sx, sy, sz = size
     for v in bm.verts:
         x, y, z = v.co
-        # 把方塊推向圓角 (superellipsoid 風格)
-        n = Vector((x, y, z))
-        r = max(abs(x), abs(y), abs(z))
-        l = n.length
-        if l > 0:
-            k = (1 - bevel) + bevel * (r / l)
-            v.co = n * k
-        yy = v.co.y
-        if yy > 0:
-            v.co.x *= 1 - taper_front * yy
+        f = (abs(x) ** n + abs(y) ** n + abs(z) ** n) ** (-1.0 / n)
+        x, y, z = x * f, y * f, z * f
+        if y > 0:
+            x *= 1 - taper_front * y
         else:
-            v.co.x *= 1 - taper_back * (-yy)
-        v.co.x *= sx
-        v.co.y *= sy
-        v.co.z *= sz
-        v.co += Vector(center)
+            x *= 1 - taper_back * (-y)
+        zz = z * (z_low if (z_low is not None and z < 0) else sz)
+        v.co = Vector((x * sx, y * sy, zz)) + Vector(center)
     return new_obj(name, bm)
 
 
@@ -126,48 +121,84 @@ def tube(name, pts, radii, sides=20, squash_z=1.0, cap=True):
     return new_obj(name, bm)
 
 
-# ---------------------------------------------------------------- 身體
-# 鞘翅 (橢圓亮面背甲)，中央刻一條縫
-def elytra_groove(v):
-    if v.co.z > 2 and v.co.y < 33 * 1.0 + 20 and abs(v.co.x) < 1.6:
-        depth = 0.9 * (1 - abs(v.co.x) / 1.6) ** 1.5
-        v.co.z -= depth
+# ---------------------------------------------------------------- 身體 (依標本照片的比例，Q 版化)
+EL_C, EL_A, EL_B = 30.0, 26.0, 31.0  # 鞘翅中心 y、半寬、半長
 
 
-ellipsoid("elytra", (0, 34, 0), (25, 36, 15), seg=96, rings=72, mod=elytra_groove)
+def elytra_shape(v):
+    """鞘翅：寬的 U 字形 (肩膀方、兩側近乎平行、尾端圓)，中央刻一條縫。
+    v 進來時已經是 (半寬, 半長, 半高) 縮放後、尚未平移的座標。"""
+    u, w = v.co.x / EL_A, v.co.y / EL_B
+    rho = math.hypot(u, w)
+    if rho > 1e-6:
+        cu, cw = u / rho, w / rho
+        n = 3.2 if w > 0 else 2.3          # 前半較方、後半較圓
+        f = (abs(cu) ** n + abs(cw) ** n) ** (-1.0 / n)
+        v.co.x *= f
+        v.co.y *= f
+    v.co.x *= 1 + 0.06 * (v.co.y / EL_B)   # 尾端略收
+    if v.co.z > 2 and abs(v.co.x) < 2.0 and v.co.y < EL_B * 0.8:
+        v.co.z -= 1.2 * (1 - abs(v.co.x) / 2.0) ** 1.5
 
-# 後胸 (前胸後面那條橫帶)
-rounded_block("thorax_rear", (0, 75, 0), (26, 13, 11.5), taper_front=0.0, bevel=0.75)
-# 前胸背板 (大塊，往頭部變窄)
-rounded_block("pronotum", (0, 97, 0), (25, 15, 11.5), taper_front=0.02, bevel=0.78)
-# 頭
-ellipsoid("head", (0, 113, 0), (13.5, 7.5, 7.5), poles_on_y=False)
 
-# ---------------------------------------------------------------- 大顎 (左右對稱)
-for s, tag in ((1, "R"), (-1, "L")):
-    mand = [(7, 114, 4), (11, 121, 4.5), (15, 130, 4.5), (15.5, 140, 4.2),
-            (12, 148, 4), (6.5, 151, 3.8)]
-    tube(f"mandible_{tag}", [(s * x, y, z) for x, y, z in mand],
-         [7.2, 6.4, 5.4, 4.2, 3.2, 2.5], sides=28, squash_z=0.85)
-    # 大顎內側的齒
-    tooth = ellipsoid(f"tooth_{tag}", (s * 9.5, 131, 3.5), (4.5, 5.0, 3.8), seg=24, rings=16,
-                      poles_on_y=False)
+def foot(name, p, r):
+    """圓頭 (腳尖、觸角尾端、大顎尖)。"""
+    ellipsoid(name, p, (r, r, r), seg=24, rings=16, poles_on_y=False)
 
-# ---------------------------------------------------------------- 觸角 (做粗，方便脫模)
-for s, tag in ((1, "R"), (-1, "L")):
-    ant = [(12, 109, 3.4), (20, 111, 3.6), (28, 115, 3.8), (33, 121, 4.0)]
-    tube(f"antenna_{tag}", [(s * x, y, z) for x, y, z in ant], [3.0, 2.8, 2.5, 2.2], sides=14)
 
-# ---------------------------------------------------------------- 腳 (三對)
+# 背甲都墊高到 SHELL_Z，下半部往內收 (z_low)，腳才能從殼底下伸出來
+SHELL_Z = 6.5
+
+# 鞘翅
+ellipsoid("elytra", (0, EL_C, SHELL_Z), (EL_A, EL_B, 12), seg=128, rings=96,
+          mod=elytra_shape, z_low=SHELL_Z)
+# 前胸背板
+rounded_block("pronotum", (0, 67, SHELL_Z), (30, 13, 10.5), taper_front=0.04, n=3.6, z_low=SHELL_Z)
+# 頭：Q 版放大，跟前胸一樣寬
+rounded_block("head", (0, 93, SHELL_Z), (31, 15, 11), taper_front=0.0, n=4.5, z_low=SHELL_Z)
+# 腹面 (藏在殼底下，讓底部是實心的)
+ellipsoid("belly", (0, 52, 2.5), (18, 52, 4.5), poles_on_y=False)
+
+# 頭的細節：前角、眉骨、前緣小突起、眼睛
+for s_, tag in ((1, "R"), (-1, "L")):
+    ellipsoid(f"head_corner_{tag}", (s_ * 30, 101, 9), (5.5, 7.0, 6.0), seg=32, rings=24, poles_on_y=False)
+    ellipsoid(f"eye_{tag}", (s_ * 31.5, 90, 9.5), (3.0, 3.6, 3.6), seg=24, rings=16, poles_on_y=False)
+tube("brow", [(-23, 103, 15.5), (-11, 105, 16.3), (11, 105, 16.3), (23, 103, 15.5)],
+     [2.8, 3.0, 3.0, 2.8], sides=16)
+for i, (x, y) in enumerate(((0, 108.5), (6.5, 108), (-6.5, 108))):
+    ellipsoid(f"clypeus_{i}", (x, y, 10), (3.0, 3.0, 2.8), seg=24, rings=16, poles_on_y=False)
+
+# ---------------------------------------------------------------- 大顎：外弓、尖端內鉤、內側兩顆齒
+for s_, tag in ((1, "R"), (-1, "L")):
+    mand = [(13, 97, 6), (18, 106, 6.5), (24, 115, 7), (26, 125, 7), (24, 135, 6.8), (18, 142, 6.5), (12, 145, 6.5)]
+    tube(f"mandible_{tag}", [(s_ * x, y, z) for x, y, z in mand],
+         [10.0, 10.5, 9.8, 8.4, 6.8, 5.2, 4.0], sides=28, squash_z=0.8)
+    ellipsoid(f"mandible_tip_{tag}", (s_ * 12, 145, 6.5), (3.9, 3.9, 3.2), seg=24, rings=16, poles_on_y=False)
+    tube(f"tooth_a_{tag}", [(s_ * 24, 126, 6.6), (s_ * 18, 131, 6.6), (s_ * 12.5, 135, 6.6)],
+         [5.5, 4.0, 2.7], sides=20, squash_z=0.85)
+    foot(f"tooth_a_tip_{tag}", (s_ * 12.5, 135, 6.6), 2.7)
+    tube(f"tooth_b_{tag}", [(s_ * 23.5, 113, 6.6), (s_ * 18.5, 116.5, 6.6), (s_ * 13.5, 119, 6.6)],
+         [4.8, 3.5, 2.4], sides=20, squash_z=0.85)
+    foot(f"tooth_b_tip_{tag}", (s_ * 13.5, 119, 6.6), 2.4)
+
+# ---------------------------------------------------------------- 觸角：從頭側往外橫掃、圓頭
+for s_, tag in ((1, "R"), (-1, "L")):
+    ant = [(29, 102, 7), (38, 104, 7), (47, 109, 7)]
+    tube(f"antenna_{tag}", [(s_ * x, y, z) for x, y, z in ant], [3.3, 2.9, 2.6], sides=16)
+    foot(f"antenna_club_{tag}", (s_ * 47, 109, 7), 4.3)
+
+# ---------------------------------------------------------------- 腳：從殼底下的中線長出，貼地往外伸
 legs = {
-    "front": [(18, 87, 4), (28, 89, 4.2), (36, 93, 4.2), (40, 99, 4)],
-    "mid":   [(18, 52, 4), (28, 50, 4.2), (36, 45, 4.2), (40, 36, 4)],
-    "hind":  [(16, 26, 4), (28, 23, 4.2), (38, 18, 4.2), (45, 9, 4)],
+    "front": [(5, 70, 3.2), (20, 70, 3.4), (34, 68, 3.4), (40, 60, 3.4), (41, 49, 3.4)],
+    "mid":   [(5, 44, 3.2), (20, 44, 3.4), (32, 42, 3.4), (40, 35, 3.4), (44, 26, 3.4)],
+    "hind":  [(5, 22, 3.2), (18, 19, 3.4), (27, 13, 3.4), (32, 3, 3.4), (34, -8, 3.4)],
 }
 for name, path in legs.items():
-    for s, tag in ((1, "R"), (-1, "L")):
-        tube(f"leg_{name}_{tag}", [(s * x, y, z) for x, y, z in path],
-             [5.0, 4.2, 3.6, 2.8], sides=18, squash_z=1.0)
+    for s_, tag in ((1, "R"), (-1, "L")):
+        tube(f"leg_{name}_{tag}", [(s_ * x, y, z) for x, y, z in path],
+             [4.6, 4.6, 4.3, 4.0, 3.6], sides=20)
+        x, y, z = path[-1]
+        foot(f"foot_{name}_{tag}", (s_ * x, y, z), 4.0)
 
 # ---------------------------------------------------------------- 合併 + 融成一體
 bpy.ops.object.select_all(action="DESELECT")
@@ -209,8 +240,13 @@ bbox = [beetle.matrix_world @ Vector(c) for c in beetle.bound_box]
 cx = (min(v.x for v in bbox) + max(v.x for v in bbox)) / 2
 cy = (min(v.y for v in bbox) + max(v.y for v in bbox)) / 2
 beetle.data.transform(__import__("mathutils").Matrix.Translation((-cx, -cy, 0)))
+beetle.data.transform(__import__("mathutils").Matrix.Scale(FINAL_SCALE, 4))
+beetle.data.update()
 
-dims = beetle.dimensions
+xs = [v.co.x for v in beetle.data.vertices]
+ys = [v.co.y for v in beetle.data.vertices]
+zs = [v.co.z for v in beetle.data.vertices]
+dims = Vector((max(xs) - min(xs), max(ys) - min(ys), max(zs) - min(zs)))
 print(f"尺寸 (mm): 寬 {dims.x:.1f} x 長 {dims.y:.1f} x 高 {dims.z:.1f}")
 print(f"三角面數: {len(beetle.data.polygons)}")
 
@@ -245,7 +281,7 @@ if "--no-render" in sys.argv:
     sys.exit(0)
 
 ground_me = bpy.data.meshes.new("ground")
-bpy.ops.mesh.primitive_plane_add(size=600, location=(0, 0, -0.01))
+bpy.ops.mesh.primitive_plane_add(size=4000, location=(0, 0, -0.01))
 ground = bpy.context.active_object
 gm = bpy.data.materials.new("ground")
 gm.use_nodes = True
@@ -303,6 +339,7 @@ def shoot(name, loc, target, lens, ortho=None):
     bpy.ops.render.render(write_still=True)
 
 
-shoot("preview_top.png", (0, 5, 400), (0, 5, 0), 50, ortho=190)
-shoot("preview_angle.png", (120, -170, 150), (0, 40, 0), 50)
+shoot("preview_top.png", (0, 0, 400), (0, 0, 0), 50, ortho=130)
+shoot("preview_angle.png", (80, 120, 75), (0, 2, 5), 45)
+shoot("preview_side.png", (140, -30, 22), (0, 3, 6), 50)
 print("完成")
