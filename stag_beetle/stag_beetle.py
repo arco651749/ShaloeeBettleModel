@@ -706,24 +706,26 @@ def head():
 # Mandibles --------------------------------------------------------------------
 def mandible():
     part = Part("Mandible")
-    # sloping forward and down as in the side reference
-    pts = [(0.80, 2.76, 0.92), (1.10, 3.33, 0.88), (1.36, 3.81, 0.81),
-           (1.45, 4.26, 0.73), (1.41, 4.66, 0.65), (1.26, 4.96, 0.58)]
+    # large, broad mandibles: sweep outward, then hook inward; tips dip slightly
+    pts = [(0.78, 2.70, 0.94), (1.25, 3.30, 0.92), (1.68, 4.05, 0.86),
+           (1.86, 4.85, 0.78), (1.74, 5.55, 0.70), (1.40, 6.00, 0.64),
+           (1.02, 6.18, 0.62)]
     M = 340
     C, T, N, B, L = spine_frames(pts, M, ref=(0, 0, 1))
     inner = math.pi            # -N points toward the midline (right mandible)
     teeth = [  # (s, half-width in s, height, angle offset towards dorsal, ang width)
-        (0.14, 0.070, 0.12, 0.20, 0.8),
-        (0.40, 0.075, 0.40, 0.85, 0.80),   # large tooth, pointing up and inward
-        (0.58, 0.028, 0.11, 0.05, 0.45),
-        (0.67, 0.026, 0.10, 0.05, 0.45),
-        (0.76, 0.024, 0.085, 0.05, 0.45),
-        (0.85, 0.022, 0.065, 0.03, 0.45),
+        (0.12, 0.065, 0.16, 0.20, 0.8),    # basal molar
+        (0.38, 0.070, 0.58, 0.80, 0.75),   # large tooth, pointing up and inward
+        (0.56, 0.026, 0.15, 0.05, 0.45),
+        (0.65, 0.024, 0.14, 0.05, 0.45),
+        (0.74, 0.022, 0.12, 0.05, 0.45),
+        (0.83, 0.020, 0.09, 0.03, 0.45),
+        (0.95, 0.035, 0.16, 1.35, 0.55),   # dorsal prong of the forked tip
     ]
 
     def sec(s, th):
-        a = 0.42 * (1 - s) ** 0.55 + 0.02
-        b = 0.24 * (1 - s) ** 0.60 + 0.016
+        a = 0.56 * (1 - s) ** 0.50 + 0.03
+        b = 0.30 * (1 - s) ** 0.55 + 0.022
         c, sn = np.cos(th), np.sin(th)
         # blade: thinner toward the inner cutting edge
         blade = 1 - 0.45 * np.clip(-c, 0, 1) ** 1.5
@@ -1034,18 +1036,18 @@ def setup_scene(samples):
         cams[name] = co
         return co
 
-    c = cam("Cam_Top", (0, 0.55, 40), (0, 0.55, 0), ortho=10.6)
+    c = cam("Cam_Top", (0, 1.15, 40), (0, 1.15, 0), ortho=11.4)
     c.rotation_euler = (0, 0, 0)
-    cam("Cam_Side", (-42, 0.55, 1.4), (0, 0.55, 1.2), lens=135)
-    cam("Cam_ThreeQuarter", (-12.5, 13.5, 8.0), (0.0, 0.4, 0.9), lens=85)
-    cam("Cam_HeadCloseup", (-6.0, 9.5, 3.8), (0.0, 2.9, 1.1), lens=80)
-    cam("Cam_Low", (11, 10.5, 1.8), (0.0, 0.6, 0.9), lens=70)
+    cam("Cam_Side", (-46, 1.1, 1.4), (0, 1.1, 1.2), lens=135)
+    cam("Cam_ThreeQuarter", (-14.0, 16.0, 9.0), (0.0, 1.0, 0.9), lens=85)
+    cam("Cam_HeadCloseup", (-7.0, 11.5, 4.6), (0.0, 3.6, 1.2), lens=80)
+    cam("Cam_Low", (12, 12.5, 2.0), (0.0, 1.2, 0.9), lens=70)
     # orthographic right view matching reference/tripo_side.png (for overlays)
     c = cam("Cam_SideRef", (40, 4.96 - (693 - 350.5) * 0.01404,
                             0.43 + LIFT + (195 - 161.5) * 0.01404), (0, 0, 0), ortho=701 * 0.01404)
     c.rotation_euler = (math.radians(90), 0, math.radians(90))
     # oblique right-front view matching the Tripo 3/4 screenshot
-    cam("Cam_RefOblique", (24.0, 5.5, 8.8), (0.0, 0.6, 1.0), lens=85)
+    cam("Cam_RefOblique", (25.5, 7.5, 9.4), (0.0, 1.2, 1.0), lens=85)
     sc.camera = cams["Cam_ThreeQuarter"]
     return cams
 
