@@ -1031,6 +1031,10 @@ def setup_scene(samples):
     cam("Cam_ThreeQuarter", (-12.5, 13.5, 8.0), (0.0, 0.4, 0.9), lens=85)
     cam("Cam_HeadCloseup", (-6.0, 9.5, 3.8), (0.0, 2.9, 1.1), lens=80)
     cam("Cam_Low", (11, 10.5, 1.8), (0.0, 0.6, 0.9), lens=70)
+    # orthographic right view matching reference/tripo_side.png (for overlays)
+    c = cam("Cam_SideRef", (40, 4.75 - (693 - 350.5) * 0.01404,
+                            0.43 + (195 - 161.5) * 0.01404), (0, 0, 0), ortho=701 * 0.01404)
+    c.rotation_euler = (math.radians(90), 0, math.radians(90))
     sc.camera = cams["Cam_ThreeQuarter"]
     return cams
 
@@ -1045,6 +1049,10 @@ REFERENCES = [
     ("tripo_top.png", (0.0, 0.048, -0.02), (0, 0, 0), 701 * 0.01481, True),
     # front: seen from +Y (Ctrl+Numpad1), body centre at column ~600, belly at row ~290
     ("tripo_front.png", ((600 - 486) * 0.0055, 7.5, 0.71), (90, 0, 180), 972 * 0.0055, True),
+    # side: seen from +X (Numpad 3), elytral apex col ~100 .. mandible tip col ~693
+    # = 593 px -> 8.325 cm; belly (row ~195) set to the model's belly height
+    ("tripo_side.png", (6.0, 4.75 - (693 - 350.5) * 0.01404, 0.43 + (195 - 161.5) * 0.01404),
+     (90, 0, 90), 701 * 0.01404, True),
 ]
 GALLERY = ["tripo_top_head.png", "tripo_top_elytra.png", "tripo_ventral_front.png",
            "tripo_ventral_rear.png", "tripo_side_oblique.png",
@@ -1099,7 +1107,7 @@ def render_all(cams, percent=100, only=None):
     os.makedirs(out, exist_ok=True)
     shots = [("Cam_Top", 1000, 1300), ("Cam_Side", 1600, 800),
              ("Cam_ThreeQuarter", 1600, 1000), ("Cam_HeadCloseup", 1600, 1000),
-             ("Cam_Low", 1600, 900)]
+             ("Cam_Low", 1600, 900), ("Cam_SideRef", 1402, 646)]
     for name, w, h in shots:
         if only and name not in only:
             continue
