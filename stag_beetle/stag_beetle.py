@@ -478,8 +478,8 @@ def make_materials():
 EL_Y0, EL_Y1 = -3.40, -0.14
 # side profile traced from reference/tripo_side.png (z = 0.5 + (188 - row) * 0.01404)
 el_top = profile([(0.0, 0.82), (0.08, 1.52), (0.16, 1.81), (0.25, 1.93), (0.41, 2.11),
-                  (0.57, 2.25), (0.69, 2.31), (0.82, 2.30), (0.9, 2.14), (0.96, 1.95),
-                  (1.0, 1.85)], sigma=0.025)
+                  (0.57, 2.25), (0.69, 2.31), (0.82, 2.30), (0.9, 2.16), (0.96, 2.06),
+                  (1.0, 2.00)], sigma=0.025)
 el_bot = profile([(0.0, 0.82), (0.08, 0.62), (0.35, 0.55), (0.7, 0.55), (0.9, 0.58),
                   (1.0, 0.64)])
 
@@ -581,11 +581,11 @@ def mesothorax():
 
     def sec(t, th):
         g = end_round(t, 0.2, 0.2)
-        hw = 0.86 * g
+        hw = 1.30 * g
         c, s = se(th, 2.4)
-        return c * hw, 1.25 + s * 0.52 * g, 0.0
+        return c * hw, 1.30 + s * 0.72 * g, 0.0
 
-    body_loft(part, "Chitin_Ventral", -0.55, 0.2, 40, 64, sec)
+    body_loft(part, "Chitin_Ventral", -0.60, 0.25, 40, 64, sec)
 
     # scutellum: small rounded triangle sitting on the elytral base
     def sec2(t, th):
@@ -613,8 +613,8 @@ def pronotum():
     part = Part("Pronotum")
 
     def sec(t, th):
-        hw = pr_hw(t) * end_round(t, 0.035, 0.03)
-        g = end_round(t, 0.16, 0.12)
+        hw = pr_hw(t) * end_round(t, 0.02, 0.02)
+        g = end_round(t, 0.06, 0.05)
         top, bot = pr_top(t), pr_bot(t)
         H = top - bot
         zc = bot + 0.24 * H
@@ -644,9 +644,9 @@ def pronotum():
 
 # Head -------------------------------------------------------------------------
 HD_Y0, HD_Y1 = 1.25, 3.00
-hd_hw = profile([(0.0, 1.45), (0.2, 1.56), (0.5, 1.60), (0.62, 1.56), (0.7, 1.55),
+hd_hw = profile([(0.0, 1.64), (0.2, 1.62), (0.5, 1.60), (0.62, 1.56), (0.7, 1.55),
                  (0.8, 1.66), (0.9, 1.72), (1.0, 1.62)], sigma=0.025)
-hd_top = profile([(0.0, 1.82), (0.2, 1.88), (0.45, 2.02), (0.62, 2.04), (0.78, 1.94),
+hd_top = profile([(0.0, 1.99), (0.2, 2.01), (0.45, 2.04), (0.62, 2.04), (0.78, 1.94),
                   (0.92, 1.72), (1.0, 1.55)])
 hd_bot = profile([(0.0, 0.62), (0.3, 0.46), (0.55, 0.40), (0.78, 0.46), (0.92, 0.60),
                   (1.0, 0.72)])
