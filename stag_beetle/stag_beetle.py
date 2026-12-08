@@ -250,6 +250,7 @@ def ellipsoid(part, mat, center, radii, axis=(0, 0, 1), up=(0, 0, 1), K=32, M=20
 
 
 MATERIALS = {}
+LIFT = 0.40          # body raised on the legs (cm)
 COLLECTION = None
 ROOT = None
 
@@ -280,6 +281,8 @@ def build_object(part, mirror=False, suffix=""):
         bm.free()
         me.shade_smooth()
         ob = bpy.data.objects.new(name, me)
+        if not part.name.startswith("Leg"):
+            ob.location.z = LIFT
         COLLECTION.objects.link(ob)
         ob.parent = ROOT
         objs.append(ob)
@@ -505,7 +508,7 @@ def elytra():
         H = top - bot
         zc = bot + 0.32 * H
         ht, hb = 0.68 * H * g, 0.32 * H * g
-        c1, s1 = se(th, 2.3)
+        c1, s1 = se(th, 2.1)
         c2, s2 = se(th, 2.0)
         upper = np.sin(th) >= 0
         x = np.where(upper, c1, c2) * hw
@@ -601,9 +604,9 @@ def mesothorax():
 PR_Y0, PR_Y1 = -0.04, 1.56
 pr_hw = profile([(0.0, 1.60), (0.07, 1.72), (0.2, 1.68), (0.3, 1.76), (0.55, 1.81),
                  (0.85, 1.81), (0.95, 1.78), (1.0, 1.72)], sigma=0.025)
-pr_top = profile([(0.0, 2.09), (0.07, 2.18), (0.27, 2.25), (0.46, 2.25), (0.65, 2.21),
-                  (0.84, 2.17), (1.0, 2.13)])
-pr_bot = profile([(0.0, 0.76), (0.4, 0.65), (0.7, 0.65), (1.0, 0.74)])
+pr_top = profile([(0.0, 2.02), (0.07, 2.11), (0.27, 2.18), (0.46, 2.18), (0.65, 2.14),
+                  (0.84, 2.10), (1.0, 2.06)])
+pr_bot = profile([(0.0, 0.78), (0.25, 0.52), (0.55, 0.42), (0.8, 0.46), (1.0, 0.66)])
 
 
 def pronotum():
@@ -611,15 +614,15 @@ def pronotum():
 
     def sec(t, th):
         hw = pr_hw(t) * end_round(t, 0.035, 0.03)
-        g = end_round(t, 0.07, 0.05)
+        g = end_round(t, 0.16, 0.12)
         top, bot = pr_top(t), pr_bot(t)
         H = top - bot
-        zc = bot + 0.25 * H
+        zc = bot + 0.24 * H
         upper = np.sin(th) >= 0
-        c1, s1 = se(th, 3.0)
-        c2, s2 = se(th, 2.4)
+        c1, s1 = se(th, 2.35)
+        c2, s2 = se(th, 2.0)
         x = np.where(upper, c1, c2) * hw
-        z = zc + np.where(upper, s1 * 0.75 * H * g, s2 * 0.25 * H * g)
+        z = zc + np.where(upper, s1 * 0.76 * H * g, s2 * 0.24 * H * g)
         rel = x / np.maximum(hw, 1e-4)
         arel = np.abs(rel)
         # raised lateral rim + marginal furrow
@@ -643,23 +646,24 @@ def pronotum():
 HD_Y0, HD_Y1 = 1.25, 3.00
 hd_hw = profile([(0.0, 1.45), (0.2, 1.56), (0.5, 1.60), (0.62, 1.56), (0.7, 1.55),
                  (0.8, 1.66), (0.9, 1.72), (1.0, 1.62)], sigma=0.025)
-hd_top = profile([(0.0, 1.84), (0.25, 1.88), (0.39, 1.90), (0.56, 1.83), (0.72, 1.67),
-                  (0.89, 1.39), (1.0, 1.21)])
-hd_bot = profile([(0.0, 0.74), (0.3, 0.60), (0.6, 0.56), (0.85, 0.62), (1.0, 0.76)])
+hd_top = profile([(0.0, 1.82), (0.2, 1.88), (0.45, 2.02), (0.62, 2.04), (0.78, 1.94),
+                  (0.92, 1.72), (1.0, 1.55)])
+hd_bot = profile([(0.0, 0.62), (0.3, 0.46), (0.55, 0.40), (0.78, 0.46), (0.92, 0.60),
+                  (1.0, 0.72)])
 
 
 def head():
     part = Part("Head")
 
     def sec(t, th):
-        hw = hd_hw(t) * end_round(t, 0.0, 0.04)
-        g = end_round(t, 0.0, 0.06)
+        hw = hd_hw(t) * end_round(t, 0.0, 0.035)
+        g = end_round(t, 0.0, 0.035)
         top, bot = hd_top(t), hd_bot(t)
         H = top - bot
-        zc = bot + 0.35 * H
+        zc = bot + 0.28 * H
         upper = np.sin(th) >= 0
-        c1, s1 = se(th, 3.3)
-        c2, s2 = se(th, 3.0)
+        c1, s1 = se(th, 2.4)
+        c2, s2 = se(th, 2.4)
         x = np.where(upper, c1, c2) * hw
         z = zc + np.where(upper, s1 * 0.65 * H * g, s2 * 0.35 * H * g)
         rel = x / np.maximum(hw, 1e-4)
@@ -703,14 +707,14 @@ def head():
 def mandible():
     part = Part("Mandible")
     # sloping forward and down as in the side reference
-    pts = [(0.80, 2.76, 1.02), (1.10, 3.33, 0.93), (1.36, 3.81, 0.78),
-           (1.45, 4.26, 0.60), (1.41, 4.66, 0.40), (1.26, 4.96, 0.24)]
+    pts = [(0.80, 2.76, 0.92), (1.10, 3.33, 0.88), (1.36, 3.81, 0.81),
+           (1.45, 4.26, 0.73), (1.41, 4.66, 0.65), (1.26, 4.96, 0.58)]
     M = 340
     C, T, N, B, L = spine_frames(pts, M, ref=(0, 0, 1))
     inner = math.pi            # -N points toward the midline (right mandible)
     teeth = [  # (s, half-width in s, height, angle offset towards dorsal, ang width)
         (0.14, 0.070, 0.12, 0.20, 0.8),
-        (0.40, 0.075, 0.40, 0.30, 0.80),   # large dorso-inner tooth
+        (0.40, 0.075, 0.40, 0.85, 0.80),   # large tooth, pointing up and inward
         (0.58, 0.028, 0.11, 0.05, 0.45),
         (0.67, 0.026, 0.10, 0.05, 0.45),
         (0.76, 0.024, 0.085, 0.05, 0.45),
@@ -718,8 +722,8 @@ def mandible():
     ]
 
     def sec(s, th):
-        a = 0.33 * (1 - s) ** 0.62 + 0.016
-        b = 0.27 * (1 - s) ** 0.60 + 0.016
+        a = 0.42 * (1 - s) ** 0.55 + 0.02
+        b = 0.24 * (1 - s) ** 0.60 + 0.016
         c, sn = np.cos(th), np.sin(th)
         # blade: thinner toward the inner cutting edge
         blade = 1 - 0.45 * np.clip(-c, 0, 1) ** 1.5
@@ -826,6 +830,8 @@ def spike(part, mat, base, direction, length, r0, bend=(0, 0, -1), bend_amt=0.15
 def leg(name, coxa, f0, knee, t1, tarsus, femur_r, tibia_r, front=False):
     part = Part(name)
     coxa, f0, knee, t1 = map(lambda v: np.array(v, float), (coxa, f0, knee, t1))
+    lift = np.array([0, 0, LIFT])
+    coxa, f0, knee = coxa + lift, f0 + lift, knee + lift
     # coxa + trochanter
     ellipsoid(part, "Chitin_Leg", coxa, (0.18, 0.15, 0.12), axis=f0 - coxa, K=32, M=18)
     ellipsoid(part, "Chitin_Leg", (coxa + f0) / 2 + np.array([0, 0, -0.02]),
@@ -910,20 +916,20 @@ def legs():
     # toothed tibiae running forward along the body; mid legs from under the
     # elytral shoulders; hind femora from the abdomen, emerging at mid-elytra.
     leg("Leg_Fore",
-        coxa=(0.75, 0.38, 0.45), f0=(0.95, 0.36, 0.43), knee=(2.02, 0.35, 0.50),
+        coxa=(0.75, 0.38, 0.40), f0=(0.95, 0.36, 0.38), knee=(2.02, 0.35, 0.42),
         t1=(2.12, 2.00, 0.11),
         tarsus=[(2.12, 2.00, 0.11), (2.16, 2.30, 0.10), (2.21, 2.60, 0.06), (2.24, 2.85, 0.03)],
-        femur_r=0.17, tibia_r=0.12, front=True)
+        femur_r=0.21, tibia_r=0.145, front=True)
     leg("Leg_Mid",
-        coxa=(0.75, -0.35, 0.42), f0=(0.95, -0.40, 0.41), knee=(1.78, -0.88, 0.48),
+        coxa=(0.75, -0.35, 0.40), f0=(0.95, -0.40, 0.39), knee=(1.82, -0.88, 0.44),
         t1=(2.28, -1.58, 0.11),
         tarsus=[(2.28, -1.58, 0.11), (2.52, -1.82, 0.10), (2.76, -2.06, 0.06), (2.92, -2.26, 0.03)],
-        femur_r=0.15, tibia_r=0.105)
+        femur_r=0.185, tibia_r=0.125)
     leg("Leg_Hind",
-        coxa=(0.55, -1.45, 0.42), f0=(0.75, -1.55, 0.41), knee=(1.77, -1.98, 0.48),
+        coxa=(0.55, -1.45, 0.40), f0=(0.75, -1.55, 0.39), knee=(1.82, -1.98, 0.44),
         t1=(1.89, -3.15, 0.11),
         tarsus=[(1.89, -3.15, 0.11), (1.94, -3.45, 0.10), (1.98, -3.75, 0.06), (2.00, -4.01, 0.03)],
-        femur_r=0.15, tibia_r=0.105)
+        femur_r=0.185, tibia_r=0.125)
 
 
 # --------------------------------------------------------------------------
@@ -1036,8 +1042,10 @@ def setup_scene(samples):
     cam("Cam_Low", (11, 10.5, 1.8), (0.0, 0.6, 0.9), lens=70)
     # orthographic right view matching reference/tripo_side.png (for overlays)
     c = cam("Cam_SideRef", (40, 4.96 - (693 - 350.5) * 0.01404,
-                            0.43 + (195 - 161.5) * 0.01404), (0, 0, 0), ortho=701 * 0.01404)
+                            0.43 + LIFT + (195 - 161.5) * 0.01404), (0, 0, 0), ortho=701 * 0.01404)
     c.rotation_euler = (math.radians(90), 0, math.radians(90))
+    # oblique right-front view matching the Tripo 3/4 screenshot
+    cam("Cam_RefOblique", (24.0, 5.5, 8.8), (0.0, 0.6, 1.0), lens=85)
     sc.camera = cams["Cam_ThreeQuarter"]
     return cams
 
@@ -1051,13 +1059,13 @@ REFERENCES = [
     # top: mandible tip (row 33) .. elytral apex (row 595) = 562 px -> 8.325 cm
     ("tripo_top.png", (0.0, 4.96 - (350.5 - 33) * 0.01481, -0.02), (0, 0, 0), 701 * 0.01481, True),
     # front: seen from +Y (Ctrl+Numpad1), body centre at column ~600, belly at row ~290
-    ("tripo_front.png", ((600 - 486) * 0.0055, 7.5, 0.71), (90, 0, 180), 972 * 0.0055, True),
+    ("tripo_front.png", ((600 - 486) * 0.0055, 7.5, 0.71 + LIFT), (90, 0, 180), 972 * 0.0055, True),
     # side: seen from +X (Numpad 3), elytral apex col ~100 .. mandible tip col ~693
     # = 593 px -> 8.325 cm; belly (row ~195) set to the model's belly height
-    ("tripo_side.png", (6.0, 4.96 - (693 - 350.5) * 0.01404, 0.43 + (195 - 161.5) * 0.01404),
+    ("tripo_side.png", (6.0, 4.96 - (693 - 350.5) * 0.01404, 0.43 + LIFT + (195 - 161.5) * 0.01404),
      (90, 0, 90), 701 * 0.01404, True),
 ]
-GALLERY = ["tripo_top_head.png", "tripo_top_elytra.png", "tripo_ventral_front.png",
+GALLERY = ["tripo_oblique.png", "tripo_top_head.png", "tripo_top_elytra.png", "tripo_ventral_front.png",
            "tripo_ventral_rear.png", "tripo_side_oblique.png",
            "tripo_side_head_oblique.png", "tripo_side_elytra_oblique.png"]
 
@@ -1110,7 +1118,8 @@ def render_all(cams, percent=100, only=None):
     os.makedirs(out, exist_ok=True)
     shots = [("Cam_Top", 1000, 1300), ("Cam_Side", 1600, 800),
              ("Cam_ThreeQuarter", 1600, 1000), ("Cam_HeadCloseup", 1600, 1000),
-             ("Cam_Low", 1600, 900), ("Cam_SideRef", 1402, 646)]
+             ("Cam_Low", 1600, 900), ("Cam_SideRef", 1402, 646),
+             ("Cam_RefOblique", 1418, 842)]
     for name, w, h in shots:
         if only and name not in only:
             continue
