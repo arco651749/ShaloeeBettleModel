@@ -657,6 +657,7 @@ def pronotum():
 
 # Head -------------------------------------------------------------------------
 HD_Y0, HD_Y1 = 1.34, 3.00
+SEAM_DEPTH, SEAM_WIDTH = 0.06, 0.020   # head/pronotum panel line (cm)
 hd_hw = profile([(0.0, 1.68), (0.17, 1.68), (0.28, 1.60), (0.38, 1.56), (0.48, 1.55),
                  (0.58, 1.62), (0.69, 1.62), (0.8, 1.59), (0.9, 1.56), (1.0, 1.47)],
                 sigma=0.02)
@@ -689,12 +690,20 @@ def head():
         # transverse occipital crest
         crest = 0.03 * gauss(t - 0.5, 0.08) * gauss(x, 1.1)
         z = z + np.where(upper, frons + lip + ridge + crest, 0)
+        # panel line (V-groove) along the curved front edge of the pronotum,
+        # all the way round the head
+        y_abs = HD_Y0 + t * (HD_Y1 - HD_Y0)
+        y_edge = PR_Y1 - 0.14 * np.clip(1 - np.clip(arel * hw / 1.64, 0, 1) ** 2.4, 0, 1)
+        groove = SEAM_DEPTH * np.exp(-0.5 * ((y_abs - y_edge - 0.012) / SEAM_WIDTH) ** 2)
+        r = np.maximum(np.hypot(x, z - zc), 1e-4)
+        x = x - groove * x / r
+        z = z - groove * (z - zc) / r
         frontc = smoothstep(0.8, 1.0, t)
         dy = -0.06 * smoothstep(0.85, 1.0, t) * gauss(x, 0.18)    # median notch
         dy = dy - 0.08 * frontc * np.clip(1 - arel ** 6, 0, 1)     # projecting front angles
         return x, z, dy
 
-    body_loft(part, "Chitin_Head", HD_Y0, HD_Y1, 150, 300, sec, cap0=True)
+    body_loft(part, "Chitin_Head", HD_Y0, HD_Y1, 300, 300, sec, cap0=True)
 
     # labrum: plate between the mandible bases with three small points
     def sec2(t, th):
@@ -765,7 +774,7 @@ def eyes():
     hw = float(hd_hw(t))
     y = HD_Y0 + t * (HD_Y1 - HD_Y0)
     z = float(hd_bot(t) + 0.42 * (hd_top(t) - hd_bot(t)))
-    ellipsoid(part, "Eye", (hw - 0.15, y, z), (0.19, 0.16, 0.16),
+    ellipsoid(part, "Eye", (hw - 0.10, y, z), (0.19, 0.16, 0.16),
               axis=(0, 1, 0), K=48, M=32)
     build_object(part, mirror=True)
 
