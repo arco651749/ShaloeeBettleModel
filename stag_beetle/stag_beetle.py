@@ -472,7 +472,7 @@ def make_materials():
 # a pinched waist, a bulging prothorax - and the head carried highest of all.
 
 # Elytra ---------------------------------------------------------------------
-EL_Y0, EL_Y1 = -3.575, -0.14
+EL_Y0, EL_Y1 = -3.40, -0.14
 # side profile traced from reference/tripo_side.png (z = 0.5 + (188 - row) * 0.01404)
 el_top = profile([(0.0, 0.82), (0.08, 1.52), (0.16, 1.81), (0.25, 1.93), (0.41, 2.11),
                   (0.57, 2.25), (0.69, 2.31), (0.82, 2.30), (0.9, 2.14), (0.96, 1.95),
@@ -485,7 +485,7 @@ def el_halfwidth(t):
     te = 0.44
     ell = np.sqrt(np.clip(1 - ((te - t) / te) ** 2, 0, 1))
     w = np.where(t < te, ell, 1.0 - 0.02 * ((t - te) / (1 - te)) ** 2)
-    return 1.42 * w * end_round(t, 0, 0.03)
+    return 1.45 * w * end_round(t, 0, 0.03)
 
 
 def el_surface_top(t):
@@ -555,7 +555,7 @@ def ventral():
         z = z + np.where(s < 0, groove * (1 - np.abs(c) ** 4), 0)
         return c * hw, z, 0.0
 
-    body_loft(part, "Chitin_Ventral", -3.38, -0.55, 150, 96, sec_abd)
+    body_loft(part, "Chitin_Ventral", -3.22, -0.55, 150, 96, sec_abd)
 
     # meso/metasternum + prosternum: deep underneath the waist and pronotum
     def sec_st(t, th):
@@ -598,11 +598,11 @@ def mesothorax():
 
 
 # Pronotum ---------------------------------------------------------------------
-PR_Y0, PR_Y1 = -0.04, 1.43
-pr_hw = profile([(0.0, 1.55), (0.07, 1.66), (0.2, 1.62), (0.3, 1.70), (0.55, 1.75),
-                 (0.85, 1.75), (0.95, 1.72), (1.0, 1.66)], sigma=0.025)
-pr_top = profile([(0.0, 2.02), (0.07, 2.11), (0.27, 2.18), (0.46, 2.18), (0.65, 2.14),
-                  (0.84, 2.10), (1.0, 2.06)])
+PR_Y0, PR_Y1 = -0.04, 1.56
+pr_hw = profile([(0.0, 1.60), (0.07, 1.72), (0.2, 1.68), (0.3, 1.76), (0.55, 1.81),
+                 (0.85, 1.81), (0.95, 1.78), (1.0, 1.72)], sigma=0.025)
+pr_top = profile([(0.0, 2.09), (0.07, 2.18), (0.27, 2.25), (0.46, 2.25), (0.65, 2.21),
+                  (0.84, 2.17), (1.0, 2.13)])
 pr_bot = profile([(0.0, 0.76), (0.4, 0.65), (0.7, 0.65), (1.0, 0.74)])
 
 
@@ -640,11 +640,11 @@ def pronotum():
 
 
 # Head -------------------------------------------------------------------------
-HD_Y0, HD_Y1 = 1.10, 2.79
-hd_hw = profile([(0.0, 1.58), (0.2, 1.70), (0.5, 1.74), (0.62, 1.70), (0.7, 1.68),
-                 (0.8, 1.80), (0.9, 1.87), (1.0, 1.76)], sigma=0.025)
-hd_top = profile([(0.0, 2.00), (0.25, 2.04), (0.39, 2.06), (0.56, 1.99), (0.72, 1.82),
-                  (0.89, 1.51), (1.0, 1.31)])
+HD_Y0, HD_Y1 = 1.25, 3.00
+hd_hw = profile([(0.0, 1.45), (0.2, 1.56), (0.5, 1.60), (0.62, 1.56), (0.7, 1.55),
+                 (0.8, 1.66), (0.9, 1.72), (1.0, 1.62)], sigma=0.025)
+hd_top = profile([(0.0, 1.84), (0.25, 1.88), (0.39, 1.90), (0.56, 1.83), (0.72, 1.67),
+                  (0.89, 1.39), (1.0, 1.21)])
 hd_bot = profile([(0.0, 0.74), (0.3, 0.60), (0.6, 0.56), (0.85, 0.62), (1.0, 0.76)])
 
 
@@ -687,7 +687,7 @@ def head():
         dy = pts * smoothstep(0.6, 1.0, t)
         return x, 0.88 + s * 0.07 * end_round(t, 0.0, 0.3), dy
 
-    body_loft(part, "Chitin_Head", 2.62, 2.98, 30, 96, sec2)
+    body_loft(part, "Chitin_Head", 2.83, 3.19, 30, 96, sec2)
 
     # mentum (chin plate) underneath
     def sec3(t, th):
@@ -695,7 +695,7 @@ def head():
         c, s = se(th, 2.8)
         return c * hw, 0.68 + s * 0.07, 0.0
 
-    body_loft(part, "Chitin_Ventral", 2.05, 2.75, 24, 48, sec3)
+    body_loft(part, "Chitin_Ventral", 2.26, 2.96, 24, 48, sec3)
     build_object(part)
 
 
@@ -703,8 +703,8 @@ def head():
 def mandible():
     part = Part("Mandible")
     # sloping forward and down as in the side reference
-    pts = [(0.82, 2.55, 1.02), (1.15, 3.12, 0.93), (1.43, 3.60, 0.78),
-           (1.53, 4.05, 0.60), (1.49, 4.45, 0.40), (1.33, 4.75, 0.24)]
+    pts = [(0.80, 2.76, 1.02), (1.10, 3.33, 0.93), (1.36, 3.81, 0.78),
+           (1.45, 4.26, 0.60), (1.41, 4.66, 0.40), (1.26, 4.96, 0.24)]
     M = 340
     C, T, N, B, L = spine_frames(pts, M, ref=(0, 0, 1))
     inner = math.pi            # -N points toward the midline (right mandible)
@@ -753,10 +753,10 @@ def eyes():
 # Antennae -----------------------------------------------------------------------
 def antenna():
     part = Part("Antenna")
-    a0 = np.array([1.55, 2.55, 0.84])
-    a1 = np.array([2.75, 2.82, 0.84])          # elbow
+    a0 = np.array([1.45, 2.76, 0.84])
+    a1 = np.array([2.65, 3.03, 0.84])          # elbow
     # scape (long first segment), slightly club-shaped
-    tube(part, "Chitin_Leg", [a0, (2.15, 2.75, 0.88), a1],
+    tube(part, "Chitin_Leg", [a0, (2.05, 2.96, 0.88), a1],
          lambda s: 0.042 + 0.022 * s ** 2, K=24, tip1=0.01)
     ellipsoid(part, "Joint_Membrane", a1, (0.05, 0.05, 0.05), K=16, M=10)
     # funicle: 6 bead-like segments
@@ -789,9 +789,9 @@ def mouthparts():
     part = Part("Mouthparts")
     # maxillary palps (4 segments) and labial palps (3 segments)
     for base, dirs, lens, r in (
-        ((0.42, 2.72, 0.70), [(0.35, 0.6, -0.25), (0.2, 0.8, -0.4), (0.1, 0.9, -0.3), (0.0, 1, -0.2)],
+        ((0.42, 2.93, 0.70), [(0.35, 0.6, -0.25), (0.2, 0.8, -0.4), (0.1, 0.9, -0.3), (0.0, 1, -0.2)],
          [0.10, 0.12, 0.10, 0.16], 0.030),
-        ((0.18, 2.70, 0.66), [(0.25, 0.8, -0.35), (0.15, 0.9, -0.3), (0.05, 1.0, -0.2)],
+        ((0.18, 2.91, 0.66), [(0.25, 0.8, -0.35), (0.15, 0.9, -0.3), (0.05, 1.0, -0.2)],
          [0.09, 0.10, 0.14], 0.024),
     ):
         p = np.array(base)
@@ -803,9 +803,9 @@ def mouthparts():
                  lambda s, r=r: r * (0.8 + 0.3 * math.sin(math.pi * s)), K=14)
             p = q
     # orange setal brushes of the maxillae, visible at the mandible bases
-    ellipsoid(part, "Setae_Orange", (0.58, 2.84, 0.82), (0.08, 0.05, 0.04),
+    ellipsoid(part, "Setae_Orange", (0.58, 3.05, 0.82), (0.08, 0.05, 0.04),
               axis=(0.3, 1, -0.2), K=24, M=14)
-    ellipsoid(part, "Setae_Orange", (0.32, 2.90, 0.76), (0.07, 0.04, 0.035),
+    ellipsoid(part, "Setae_Orange", (0.32, 3.11, 0.76), (0.07, 0.04, 0.035),
               axis=(0.1, 1, -0.3), K=20, M=12)
     build_object(part, mirror=True)
 
@@ -910,9 +910,9 @@ def legs():
     # toothed tibiae running forward along the body; mid legs from under the
     # elytral shoulders; hind femora from the abdomen, emerging at mid-elytra.
     leg("Leg_Fore",
-        coxa=(0.75, 0.38, 0.45), f0=(0.95, 0.36, 0.43), knee=(1.98, 0.28, 0.50),
-        t1=(2.08, 1.85, 0.11),
-        tarsus=[(2.08, 1.85, 0.11), (2.12, 2.15, 0.10), (2.17, 2.45, 0.06), (2.20, 2.70, 0.03)],
+        coxa=(0.75, 0.38, 0.45), f0=(0.95, 0.36, 0.43), knee=(2.02, 0.35, 0.50),
+        t1=(2.12, 2.00, 0.11),
+        tarsus=[(2.12, 2.00, 0.11), (2.16, 2.30, 0.10), (2.21, 2.60, 0.06), (2.24, 2.85, 0.03)],
         femur_r=0.17, tibia_r=0.12, front=True)
     leg("Leg_Mid",
         coxa=(0.75, -0.35, 0.42), f0=(0.95, -0.40, 0.41), knee=(1.78, -0.88, 0.48),
@@ -920,9 +920,9 @@ def legs():
         tarsus=[(2.28, -1.58, 0.11), (2.52, -1.82, 0.10), (2.76, -2.06, 0.06), (2.92, -2.26, 0.03)],
         femur_r=0.15, tibia_r=0.105)
     leg("Leg_Hind",
-        coxa=(0.55, -1.45, 0.42), f0=(0.75, -1.55, 0.41), knee=(1.74, -2.06, 0.48),
-        t1=(1.86, -3.30, 0.11),
-        tarsus=[(1.86, -3.30, 0.11), (1.91, -3.60, 0.10), (1.95, -3.90, 0.06), (1.97, -4.16, 0.03)],
+        coxa=(0.55, -1.45, 0.42), f0=(0.75, -1.55, 0.41), knee=(1.77, -1.98, 0.48),
+        t1=(1.89, -3.15, 0.11),
+        tarsus=[(1.89, -3.15, 0.11), (1.94, -3.45, 0.10), (1.98, -3.75, 0.06), (2.00, -4.01, 0.03)],
         femur_r=0.15, tibia_r=0.105)
 
 
@@ -1035,7 +1035,7 @@ def setup_scene(samples):
     cam("Cam_HeadCloseup", (-6.0, 9.5, 3.8), (0.0, 2.9, 1.1), lens=80)
     cam("Cam_Low", (11, 10.5, 1.8), (0.0, 0.6, 0.9), lens=70)
     # orthographic right view matching reference/tripo_side.png (for overlays)
-    c = cam("Cam_SideRef", (40, 4.75 - (693 - 350.5) * 0.01404,
+    c = cam("Cam_SideRef", (40, 4.96 - (693 - 350.5) * 0.01404,
                             0.43 + (195 - 161.5) * 0.01404), (0, 0, 0), ortho=701 * 0.01404)
     c.rotation_euler = (math.radians(90), 0, math.radians(90))
     sc.camera = cams["Cam_ThreeQuarter"]
@@ -1049,12 +1049,12 @@ def setup_scene(samples):
 REFERENCES = [
     # file, location, rotation (deg), display size, align?  (aligned = scaled to the model)
     # top: mandible tip (row 33) .. elytral apex (row 595) = 562 px -> 8.325 cm
-    ("tripo_top.png", (0.0, 0.048, -0.02), (0, 0, 0), 701 * 0.01481, True),
+    ("tripo_top.png", (0.0, 4.96 - (350.5 - 33) * 0.01481, -0.02), (0, 0, 0), 701 * 0.01481, True),
     # front: seen from +Y (Ctrl+Numpad1), body centre at column ~600, belly at row ~290
     ("tripo_front.png", ((600 - 486) * 0.0055, 7.5, 0.71), (90, 0, 180), 972 * 0.0055, True),
     # side: seen from +X (Numpad 3), elytral apex col ~100 .. mandible tip col ~693
     # = 593 px -> 8.325 cm; belly (row ~195) set to the model's belly height
-    ("tripo_side.png", (6.0, 4.75 - (693 - 350.5) * 0.01404, 0.43 + (195 - 161.5) * 0.01404),
+    ("tripo_side.png", (6.0, 4.96 - (693 - 350.5) * 0.01404, 0.43 + (195 - 161.5) * 0.01404),
      (90, 0, 90), 701 * 0.01404, True),
 ]
 GALLERY = ["tripo_top_head.png", "tripo_top_elytra.png", "tripo_ventral_front.png",
