@@ -518,10 +518,15 @@ def elytra():
         rel = x / np.maximum(hw, 1e-4)
         groove = (-0.028 * gauss(x, 0.03) + 0.010 * gauss(np.abs(x) - 0.075, 0.04))
         z = z + np.where(upper, groove * fade * (1 - rel ** 2), 0)
-        # lateral margin (bead) where the elytron turns under (epipleuron)
-        bead = 0.022 * gauss(np.angle(np.exp(1j * th)), 0.10) + \
-            0.022 * gauss(np.angle(np.exp(1j * (th - math.pi))), 0.10)
-        x = x + np.sign(x) * bead * g
+        # lateral margin: marginal gutter above, raised flange, epipleuron tucked in below
+        dr = np.angle(np.exp(1j * th))                    # right side: 0 at the equator
+        dl = -np.angle(np.exp(1j * (th - math.pi)))       # left side, + = upward
+        d = np.where(np.cos(th) >= 0, dr, dl)
+        flange = (0.100 * gauss(d + 0.04, 0.080)          # rim
+                  - 0.050 * gauss(d - 0.22, 0.080)        # gutter above it
+                  - 0.060 * smoothstep(-0.12, -0.45, d))  # epipleuron tucked under
+        x = x + np.sign(x) * flange * g
+        z = z - 0.03 * gauss(d + 0.04, 0.075) * g         # rim sits a little low
         # humeral callus (shoulder bump)
         hum = 0.035 * gauss(t - 0.92, 0.05) * gauss(np.abs(rel) - 0.8, 0.12)
         z = z + np.where(upper, hum, 0)
