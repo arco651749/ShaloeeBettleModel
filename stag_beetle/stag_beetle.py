@@ -1,0 +1,1093 @@
+"""
+Realistic stag beetle (Lucanidae, Dorcus-type male) built procedurally in Blender.
+
+Run inside Blender:
+    blender --background --python stag_beetle.py -- [--render] [--samples N]
+or with the standalone `bpy` module:
+    python stag_beetle.py [--render] [--samples N]
+
+Output (next to this script):
+    stag_beetle.blend         the model, materials, lights and cameras
+    renders/*.png             preview renders (with --render)
+
+Scene units: 1 Blender unit = 1 cm. The beetle is ~8.3 cm long
+(mandible tip to elytra apex), facing +Y, standing on the ground at Z = 0.
+"""
+
+import math
+import os
+import sys
+
+
+import bpy
+import bmesh
+import numpy as np
+from mathutils import Matrix, Vector
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+TAU = 2.0 * math.pi
+
+
+# --------------------------------------------------------------------------
+# small math helpers
+# --------------------------------------------------------------------------
+def smoothstep(a, b, x):
+    t = np.clip((x - a) / (b - a), 0.0, 1.0)
+    return t * t * (3.0 - 2.0 * t)
+
+
+def gauss(x, w):
+    return np.exp(-(x / w) ** 2)
+
+
+def profile(ctrl, sigma=0.035):
+    """Smooth 1-D profile through (t, value) control points, t in [0, 1]."""
+    ts = np.array([c[0] for c in ctrl], float)
+    vs = np.array([c[1] for c in ctrl], float)
+    grid = np.linspace(-0.25, 1.25, 3001)
+    lin = np.interp(grid, ts, vs)
+    step = grid[1] - grid[0]
+    half = int(4 * sigma / step)
+    k = np.exp(-0.5 * (np.arange(-half, half + 1) * step / sigma) ** 2)
+    k /= k.sum()
+    sm = np.convolve(np.pad(lin, half, mode="edge"), k, mode="valid")
+    return lambda t: np.interp(t, grid, sm)
+
+
+def end_round(t, eps0, eps1):
+    """1 in the middle, quarter-circle fall-off to 0 within eps of either end."""
+    f = np.ones_like(np.asarray(t, float))
+    if eps0 > 0:
+        a = np.clip(t / eps0, 0, 1)
+        f = f * np.sqrt(np.clip(1 - (1 - a) ** 2, 0, 1))
+    if eps1 > 0:
+        b = np.clip((1 - t) / eps1, 0, 1)
+        f = f * np.sqrt(np.clip(1 - (1 - b) ** 2, 0, 1))
+    return f
+
+
+def cone(s, th, s0, hw, h, tc, aw, p=1.25):
+    """Pointed conical protrusion centred at (s0, tc) on a swept surface."""
+    ang = np.angle(np.exp(1j * (th - tc)))
+    r = np.sqrt(((s - s0) / hw) ** 2 + (ang / aw) ** 2)
+    return h * np.clip(1 - r, 0, 1) ** p
+
+
+def se(theta, n):
+    """Superellipse direction (cos, sin) with exponent n (2 = ellipse)."""
+    c, s = np.cos(theta), np.sin(theta)
+    return np.sign(c) * np.abs(c) ** (2.0 / n), np.sign(s) * np.abs(s) ** (2.0 / n)
+
+
+def catmull_rom(points, samples_per_seg=40):
+    p = [np.array(x, float) for x in points]
+    p = [2 * p[0] - p[1]] + p + [2 * p[-1] - p[-2]]
+    out = []
+    for i in range(1, len(p) - 2):
+        p0, p1, p2, p3 = p[i - 1], p[i], p[i + 1], p[i + 2]
+        for j in range(samples_per_seg):
+            t = j / samples_per_seg
+            t2, t3 = t * t, t * t * t
+            out.append(0.5 * ((2 * p1) + (-p0 + p2) * t +
+                              (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 +
+                              (-p0 + 3 * p1 - 3 * p2 + p3) * t3))
+    out.append(p[-2])
+    return np.array(out)
+
+
+def resample(poly, m):
+    seg = np.linalg.norm(np.diff(poly, axis=0), axis=1)
+    s = np.concatenate([[0], np.cumsum(seg)])
+    target = np.linspace(0, s[-1], m)
+    return np.stack([np.interp(target, s, poly[:, i]) for i in range(3)], 1), s[-1]
+
+
+def spine_frames(points, m, ref=(0, 0, 1)):
+    """Arc-length resampled curve with parallel-transported frames.
+    Returns C, T, N, B, length. N = T x B ("right"), B ~ ref ("up")."""
+    C, length = resample(catmull_rom(points), m)
+    T = np.gradient(C, axis=0)
+    T /= np.linalg.norm(T, axis=1)[:, None]
+    ref = np.array(ref, float)
+    if abs(np.dot(ref, T[0])) > 0.95:
+        ref = np.array([0.0, 1.0, 0.0]) if abs(T[0][1]) < 0.9 else np.array([1.0, 0, 0])
+    B = np.zeros_like(C)
+    b = ref - np.dot(ref, T[0]) * T[0]
+    B[0] = b / np.linalg.norm(b)
+    for i in range(1, m):
+        b = B[i - 1] - np.dot(B[i - 1], T[i]) * T[i]
+        B[i] = b / np.linalg.norm(b)
+    N = np.cross(T, B)
+    return C, T, N, B, length
+
+
+# --------------------------------------------------------------------------
+# mesh building
+# --------------------------------------------------------------------------
+class Part:
+    """Accumulates mesh pieces (vertices, faces, material) for one object."""
+
+    def __init__(self, name):
+        self.name = name
+        self.verts, self.faces, self.mats = [], [], []
+        self.nv = 0
+
+    def add(self, verts, faces, mat):
+        verts = np.asarray(verts, float)
+        self.verts.append(verts)
+        self.faces.extend([[i + self.nv for i in f] for f in faces])
+        self.mats.extend([mat] * len(faces))
+        self.nv += len(verts)
+
+
+def loft(part, mat, C, T, N, B, section, K=48, cap0=True, cap1=True,
+         tip0=0.0, tip1=0.0):
+    """Sweep a closed section along a spine.
+    section(t, theta) -> (u, v, w): offsets along N, B, T for ring at t."""
+    M = len(C)
+    theta = np.linspace(0, TAU, K, endpoint=False)
+    ts = np.linspace(0, 1, M)
+    rings = []
+    for i in range(M):
+        u, v, w = section(ts[i], theta)
+        w = np.broadcast_to(w, theta.shape)
+        rings.append(C[i] + u[:, None] * N[i] + v[:, None] * B[i] + w[:, None] * T[i])
+    verts = np.concatenate(rings)
+    faces = []
+    idx = np.arange(K)
+    for i in range(M - 1):
+        a = i * K + idx
+        b = i * K + (idx + 1) % K
+        faces.extend(np.stack([a, b, b + K, a + K], 1).tolist())
+    extra = []
+    if cap0:
+        p = rings[0].mean(0) - T[0] * tip0
+        extra.append(p)
+        pi = len(verts) + len(extra) - 1
+        faces.extend([[pi, (k + 1) % K, k] for k in range(K)])
+    if cap1:
+        p = rings[-1].mean(0) + T[-1] * tip1
+        extra.append(p)
+        pi = len(verts) + len(extra) - 1
+        base = (M - 1) * K
+        faces.extend([[pi, base + k, base + (k + 1) % K] for k in range(K)])
+    if extra:
+        verts = np.concatenate([verts, np.array(extra)])
+    part.add(verts, faces, mat)
+
+
+def body_loft(part, mat, y0, y1, M, K, section, cap0=True, cap1=True):
+    """Loft along the world Y axis. section(t, theta) -> (x, z, dy)."""
+    ys = np.linspace(y0, y1, M)
+    C = np.stack([np.zeros(M), ys, np.zeros(M)], 1)
+    T = np.tile([0.0, 1.0, 0.0], (M, 1))
+    N = np.tile([1.0, 0.0, 0.0], (M, 1))
+    B = np.tile([0.0, 0.0, 1.0], (M, 1))
+    loft(part, mat, C, T, N, B, section, K=K, cap0=cap0, cap1=cap1)
+
+
+def tube(part, mat, points, radius, K=32, M=None, flat=1.0, ref=(0, 0, 1),
+         bumps=None, tip0=0.0, tip1=0.0, cap0=True, cap1=True):
+    """Tapered tube along a curve. radius(s) -> r. flat scales the B axis.
+    bumps: list of (s0, half_width, height, theta_center, ang_width)."""
+    pts = np.array(points, float)
+    approx = np.sum(np.linalg.norm(np.diff(pts, axis=0), axis=1))
+    if M is None:
+        M = max(8, int(approx / 0.012))
+    C, T, N, B, length = spine_frames(points, M, ref)
+
+    def sec(s, th):
+        r = radius(s)
+        u = r * np.cos(th)
+        v = r * flat * np.sin(th)
+        if bumps:
+            d = np.zeros_like(th)
+            for s0, hw, h, tc, aw in bumps:
+                d += cone(s, th, s0, hw, h, tc, aw)
+            u = u + d * np.cos(th)
+            v = v + d * np.sin(th)
+        return u, v, 0.0
+
+    loft(part, mat, C, T, N, B, sec, K=K, tip0=tip0, tip1=tip1, cap0=cap0, cap1=cap1)
+    return C, T, N, B
+
+
+def ellipsoid(part, mat, center, radii, axis=(0, 0, 1), up=(0, 0, 1), K=32, M=20):
+    """Ellipsoid with radii (along axis, along 'right', along 'up')."""
+    axis = Vector(axis).normalized()
+    up = Vector(up)
+    if abs(axis.dot(up.normalized())) > 0.95:
+        up = Vector((1, 0, 0)) if abs(axis.x) < 0.9 else Vector((0, 1, 0))
+    right = axis.cross(up).normalized()
+    up2 = right.cross(axis).normalized()
+    a, b, c = radii
+    ts = np.linspace(0, 1, M)
+    th = np.linspace(0, TAU, K, endpoint=False)
+    rings = []
+    for t in ts[1:-1]:
+        z = (2 * t - 1)
+        r = math.sqrt(max(0.0, 1 - z * z))
+        pts = []
+        for x in th:
+            p = (Vector(center) + axis * (a * z) + right * (b * r * math.cos(x))
+                 + up2 * (c * r * math.sin(x)))
+            pts.append(p[:])
+        rings.append(pts)
+    verts = [p for ring in rings for p in ring]
+    faces = []
+    R = len(rings)
+    for i in range(R - 1):
+        for k in range(K):
+            faces.append([i * K + k, i * K + (k + 1) % K, (i + 1) * K + (k + 1) % K,
+                          (i + 1) * K + k])
+    s0 = len(verts)
+    verts.append((Vector(center) - axis * a)[:])
+    verts.append((Vector(center) + axis * a)[:])
+    faces.extend([[s0, (k + 1) % K, k] for k in range(K)])
+    base = (R - 1) * K
+    faces.extend([[s0 + 1, base + k, base + (k + 1) % K] for k in range(K)])
+    part.add(verts, faces, mat)
+
+
+MATERIALS = {}
+COLLECTION = None
+ROOT = None
+
+
+def build_object(part, mirror=False, suffix=""):
+    """Create a Blender object from a Part (optionally its X mirror too)."""
+    objs = []
+    verts = np.concatenate(part.verts)
+    variants = [(verts, part.faces, suffix)]
+    if mirror:
+        mv = verts * np.array([-1.0, 1.0, 1.0])
+        mf = [list(reversed(f)) for f in part.faces]
+        variants = [(verts, part.faces, ".R"), (mv, mf, ".L")]
+    for vv, ff, suf in variants:
+        name = part.name + suf
+        me = bpy.data.meshes.new(name)
+        me.from_pydata(vv.tolist(), [], ff)
+        mat_names = list(dict.fromkeys(part.mats))
+        for mn in mat_names:
+            me.materials.append(MATERIALS[mn])
+        idx = [mat_names.index(m) for m in part.mats]
+        me.polygons.foreach_set("material_index", idx)
+        bm = bmesh.new()
+        bm.from_mesh(me)
+        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        bm.to_mesh(me)
+        bm.free()
+        me.shade_smooth()
+        ob = bpy.data.objects.new(name, me)
+        COLLECTION.objects.link(ob)
+        ob.parent = ROOT
+        objs.append(ob)
+    return objs
+
+
+# --------------------------------------------------------------------------
+# materials
+# --------------------------------------------------------------------------
+def principled_material(name, base, rough, coat=0.0, coat_rough=0.05,
+                        bump_scale=300.0, bump_strength=0.08, pits=0.0,
+                        pit_scale=60.0, striae=0.0, sheen=0.0, tint=None,
+                        tint_amount=0.0, facets=0.0):
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nodes, links = nt.nodes, nt.links
+    nodes.clear()
+    out = nodes.new("ShaderNodeOutputMaterial")
+    out.location = (900, 0)
+    bsdf = nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.location = (600, 0)
+    links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    bsdf.inputs["Roughness"].default_value = rough
+    bsdf.inputs["IOR"].default_value = 1.56            # chitin
+    if coat > 0:
+        bsdf.inputs["Coat Weight"].default_value = coat
+        bsdf.inputs["Coat Roughness"].default_value = coat_rough
+        bsdf.inputs["Coat IOR"].default_value = 1.55
+    if sheen > 0:
+        bsdf.inputs["Sheen Weight"].default_value = sheen
+        bsdf.inputs["Sheen Roughness"].default_value = 0.4
+
+    tc = nodes.new("ShaderNodeTexCoord")
+    tc.location = (-900, 0)
+
+    # colour: subtle mottling between base and tint
+    noise_c = nodes.new("ShaderNodeTexNoise")
+    noise_c.location = (-600, 300)
+    noise_c.inputs["Scale"].default_value = 6.0
+    noise_c.inputs["Detail"].default_value = 4.0
+    links.new(tc.outputs["Object"], noise_c.inputs["Vector"])
+    mix = nodes.new("ShaderNodeMix")
+    mix.data_type = "RGBA"
+    mix.location = (300, 300)
+    mix.inputs["A"].default_value = (*base, 1)
+    mix.inputs["B"].default_value = (*(tint or base), 1)
+    ramp = nodes.new("ShaderNodeMapRange")
+    ramp.location = (0, 300)
+    ramp.inputs["From Min"].default_value = 0.35
+    ramp.inputs["From Max"].default_value = 0.75
+    ramp.inputs["To Max"].default_value = tint_amount
+    links.new(noise_c.outputs["Fac"], ramp.inputs["Value"])
+    links.new(ramp.outputs["Result"], mix.inputs["Factor"])
+    links.new(mix.outputs["Result"], bsdf.inputs["Base Color"])
+
+    # height: fine micro-noise + punctures + striae + facets
+    height_nodes = []
+    noise = nodes.new("ShaderNodeTexNoise")
+    noise.location = (-600, 0)
+    noise.inputs["Scale"].default_value = bump_scale
+    noise.inputs["Detail"].default_value = 2.0
+    links.new(tc.outputs["Object"], noise.inputs["Vector"])
+    height_nodes.append((noise.outputs["Fac"], 1.0))
+    if pits > 0:
+        vor = nodes.new("ShaderNodeTexVoronoi")
+        vor.location = (-600, -250)
+        vor.feature = "F1"
+        vor.inputs["Scale"].default_value = pit_scale
+        vor.inputs["Randomness"].default_value = 1.0
+        links.new(tc.outputs["Object"], vor.inputs["Vector"])
+        mr = nodes.new("ShaderNodeMapRange")
+        mr.location = (-350, -250)
+        mr.inputs["From Min"].default_value = 0.0
+        mr.inputs["From Max"].default_value = 0.22
+        links.new(vor.outputs["Distance"], mr.inputs["Value"])
+        height_nodes.append((mr.outputs["Result"], pits))
+    if striae > 0:
+        wave = nodes.new("ShaderNodeTexWave")
+        wave.location = (-600, -500)
+        wave.wave_type = "BANDS"
+        wave.bands_direction = "X"
+        wave.inputs["Scale"].default_value = 0.9
+        wave.inputs["Distortion"].default_value = 0.6
+        wave.inputs["Detail"].default_value = 1.0
+        links.new(tc.outputs["Object"], wave.inputs["Vector"])
+        height_nodes.append((wave.outputs["Fac"], striae))
+    if facets > 0:
+        vor2 = nodes.new("ShaderNodeTexVoronoi")
+        vor2.location = (-600, -750)
+        vor2.feature = "DISTANCE_TO_EDGE"
+        vor2.inputs["Scale"].default_value = 260.0
+        links.new(tc.outputs["Object"], vor2.inputs["Vector"])
+        height_nodes.append((vor2.outputs["Distance"], facets))
+
+    acc = None
+    y = -100
+    for sock, w in height_nodes:
+        m = nodes.new("ShaderNodeMath")
+        m.operation = "MULTIPLY"
+        m.location = (-100, y)
+        y -= 160
+        links.new(sock, m.inputs[0])
+        m.inputs[1].default_value = w
+        if acc is None:
+            acc = m.outputs[0]
+        else:
+            a = nodes.new("ShaderNodeMath")
+            a.operation = "ADD"
+            a.location = (100, y)
+            links.new(acc, a.inputs[0])
+            links.new(m.outputs[0], a.inputs[1])
+            acc = a.outputs[0]
+    bump = nodes.new("ShaderNodeBump")
+    bump.location = (350, -150)
+    bump.inputs["Strength"].default_value = bump_strength
+    bump.inputs["Distance"].default_value = 0.002
+    links.new(acc, bump.inputs["Height"])
+    links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+    if coat > 0:
+        # the coat stays mostly smooth: only a hint of the micro relief
+        bump2 = nodes.new("ShaderNodeBump")
+        bump2.location = (350, -350)
+        bump2.inputs["Strength"].default_value = bump_strength * 0.25
+        bump2.inputs["Distance"].default_value = 0.002
+        links.new(acc, bump2.inputs["Height"])
+        links.new(bump2.outputs["Normal"], bsdf.inputs["Coat Normal"])
+    MATERIALS[name] = mat
+    return mat
+
+
+def make_materials():
+    principled_material("Chitin_Elytra", (0.010, 0.008, 0.007), 0.42, coat=0.6,
+                        coat_rough=0.09, bump_scale=420, bump_strength=0.08,
+                        striae=0.25, pits=0.15, pit_scale=90,
+                        tint=(0.030, 0.016, 0.009), tint_amount=0.6)
+    principled_material("Chitin_Pronotum", (0.011, 0.009, 0.008), 0.48, coat=0.45,
+                        coat_rough=0.12, bump_scale=380, bump_strength=0.16,
+                        pits=0.6, pit_scale=70,
+                        tint=(0.028, 0.017, 0.010), tint_amount=0.5)
+    principled_material("Chitin_Head", (0.010, 0.008, 0.007), 0.62, coat=0.12,
+                        coat_rough=0.25, bump_scale=300, bump_strength=0.35,
+                        pits=1.0, pit_scale=55,
+                        tint=(0.030, 0.016, 0.010), tint_amount=0.5)
+    principled_material("Chitin_Mandible", (0.020, 0.008, 0.006), 0.26, coat=0.7,
+                        coat_rough=0.05, bump_scale=350, bump_strength=0.10,
+                        pits=0.35, pit_scale=80,
+                        tint=(0.070, 0.022, 0.012), tint_amount=0.8)
+    principled_material("Chitin_Leg", (0.016, 0.009, 0.007), 0.33, coat=0.5,
+                        coat_rough=0.08, bump_scale=300, bump_strength=0.12,
+                        pits=0.4, pit_scale=90,
+                        tint=(0.055, 0.022, 0.012), tint_amount=0.7)
+    principled_material("Chitin_Tarsus", (0.040, 0.016, 0.009), 0.38, coat=0.3,
+                        coat_rough=0.1, bump_scale=300, bump_strength=0.1,
+                        tint=(0.10, 0.040, 0.018), tint_amount=0.6)
+    principled_material("Chitin_Ventral", (0.012, 0.009, 0.008), 0.45, coat=0.3,
+                        coat_rough=0.15, bump_scale=250, bump_strength=0.2,
+                        pits=0.8, pit_scale=60,
+                        tint=(0.035, 0.018, 0.010), tint_amount=0.5)
+    principled_material("Eye", (0.012, 0.010, 0.010), 0.15, coat=1.0,
+                        coat_rough=0.02, bump_scale=600, bump_strength=0.3,
+                        facets=1.0, tint=(0.06, 0.03, 0.02), tint_amount=0.5)
+    principled_material("Antenna_Club", (0.045, 0.026, 0.016), 0.75, sheen=0.8,
+                        bump_scale=500, bump_strength=0.35,
+                        tint=(0.09, 0.05, 0.025), tint_amount=0.6)
+    principled_material("Setae_Orange", (0.16, 0.07, 0.025), 0.85, sheen=1.0,
+                        bump_scale=900, bump_strength=0.6,
+                        tint=(0.45, 0.22, 0.06), tint_amount=0.7)
+    principled_material("Joint_Membrane", (0.05, 0.02, 0.012), 0.55,
+                        bump_scale=200, bump_strength=0.1)
+
+    # studio backdrop
+    bg = bpy.data.materials.new("Backdrop")
+    bg.use_nodes = True
+    b = bg.node_tree.nodes["Principled BSDF"]
+    b.inputs["Base Color"].default_value = (0.55, 0.55, 0.54, 1)
+    b.inputs["Roughness"].default_value = 0.65
+    MATERIALS["Backdrop"] = bg
+
+
+# --------------------------------------------------------------------------
+# anatomy
+# --------------------------------------------------------------------------
+# Proportions -------------------------------------------------------------------
+# Measured from the dorsal specimen photo (k = 0.0143 cm per pixel, Y = 0 at the
+# hind edge of the pronotum):
+#   mandibles 1.8 | head 1.5 | pronotum 1.43 | elytra 3.43   (cm, along Y)
+#   head front angles 1.87, pronotum 1.75, elytra 1.42      (half-widths)
+# Side silhouette (lateral photo): three convex masses - elytra+abdomen spindle,
+# a pinched waist, a bulging prothorax - and the head carried highest of all.
+
+# Elytra ---------------------------------------------------------------------
+EL_Y0, EL_Y1 = -3.575, -0.14
+el_top = profile([(0.0, 0.98), (0.07, 1.26), (0.2, 1.56), (0.4, 1.76), (0.6, 1.80),
+                  (0.8, 1.73), (0.93, 1.60), (1.0, 1.50)])
+el_bot = profile([(0.0, 0.98), (0.08, 0.88), (0.35, 0.76), (0.7, 0.75), (0.9, 0.80),
+                  (1.0, 0.86)])
+
+
+def el_halfwidth(t):
+    te = 0.44
+    ell = np.sqrt(np.clip(1 - ((te - t) / te) ** 2, 0, 1))
+    w = np.where(t < te, ell, 1.0 - 0.02 * ((t - te) / (1 - te)) ** 2)
+    return 1.42 * w * end_round(t, 0, 0.03)
+
+
+def el_surface_top(t):
+    """Height of the elytral surface on the midline (for the scutellum)."""
+    H = el_top(t) - el_bot(t)
+    g = end_round(t, 0.035, 0.03)
+    return el_bot(t) + 0.32 * H + 0.68 * H * g
+
+
+def elytra():
+    part = Part("Elytra")
+
+    def sec(t, th):
+        hw = el_halfwidth(t)
+        g = end_round(t, 0.035, 0.03)
+        bot, top = el_bot(t), el_top(t)
+        H = top - bot
+        zc = bot + 0.32 * H
+        ht, hb = 0.68 * H * g, 0.32 * H * g
+        c1, s1 = se(th, 2.3)
+        c2, s2 = se(th, 2.0)
+        upper = np.sin(th) >= 0
+        x = np.where(upper, c1, c2) * hw
+        z = zc + np.where(upper, s1 * ht, s2 * hb)
+        # sutural groove with slightly raised margins, fading at the apex
+        fade = smoothstep(0.02, 0.12, t)
+        rel = x / np.maximum(hw, 1e-4)
+        groove = (-0.028 * gauss(x, 0.03) + 0.010 * gauss(np.abs(x) - 0.075, 0.04))
+        z = z + np.where(upper, groove * fade * (1 - rel ** 2), 0)
+        # lateral margin (bead) where the elytron turns under (epipleuron)
+        bead = 0.022 * gauss(np.angle(np.exp(1j * th)), 0.10) + \
+            0.022 * gauss(np.angle(np.exp(1j * (th - math.pi))), 0.10)
+        x = x + np.sign(x) * bead * g
+        # humeral callus (shoulder bump)
+        hum = 0.035 * gauss(t - 0.92, 0.05) * gauss(np.abs(rel) - 0.8, 0.12)
+        z = z + np.where(upper, hum, 0)
+        return x, z, 0.0
+
+    body_loft(part, "Chitin_Elytra", EL_Y0, EL_Y1, 220, 400, sec)
+    build_object(part)
+
+
+# Abdomen + thorax underside (the convex belly line of the side view) -----------
+ab_bot = profile([(0.0, 0.88), (0.12, 0.62), (0.4, 0.43), (0.7, 0.44), (0.9, 0.52),
+                  (1.0, 0.62)])
+st_bot = profile([(0.0, 0.72), (0.2, 0.62), (0.45, 0.66), (0.62, 0.52), (0.8, 0.50),
+                  (0.93, 0.58), (1.0, 0.72)])
+
+
+def ventral():
+    part = Part("Ventral")
+
+    def sec_abd(t, th):
+        te = 0.42
+        ell = np.sqrt(np.clip(1 - ((te - t) / te) ** 2, 0, 1))
+        hw = 1.26 * np.where(t < te, ell, 1.0) * end_round(t, 0, 0.06)
+        g = end_round(t, 0.06, 0.06)
+        bot = ab_bot(t)
+        top = 0.98
+        c, s = se(th, 2.3)
+        zc = bot + 0.55 * (top - bot)
+        z = zc + s * np.where(s < 0, 0.55, 0.45) * (top - bot) * g
+        # sternite sutures (5 visible ventrites)
+        groove = 0.0
+        for tg in (0.25, 0.42, 0.57, 0.71, 0.84):
+            groove = groove + 0.018 * gauss(t - tg, 0.008)
+        z = z + np.where(s < 0, groove * (1 - np.abs(c) ** 4), 0)
+        return c * hw, z, 0.0
+
+    body_loft(part, "Chitin_Ventral", -3.38, -0.55, 150, 96, sec_abd)
+
+    # meso/metasternum + prosternum: deep underneath the waist and pronotum
+    def sec_st(t, th):
+        hw = (0.70 + 0.32 * gauss(t - 0.35, 0.3)) * end_round(t, 0.06, 0.08)
+        g = end_round(t, 0.06, 0.08)
+        bot = st_bot(t)
+        top = 1.05
+        c, s = se(th, 2.3)
+        zc = bot + 0.5 * (top - bot)
+        z = zc + s * 0.5 * (top - bot) * g
+        return c * hw, z, 0.0
+
+    body_loft(part, "Chitin_Ventral", -1.6, 1.55, 110, 96, sec_st)
+    build_object(part)
+
+
+# Waist (mesothorax) + scutellum ------------------------------------------------
+def mesothorax():
+    part = Part("Mesothorax")
+
+    def sec(t, th):
+        g = end_round(t, 0.2, 0.2)
+        hw = 0.86 * g
+        c, s = se(th, 2.4)
+        return c * hw, 0.98 + s * 0.30 * g, 0.0
+
+    body_loft(part, "Chitin_Ventral", -0.55, 0.2, 40, 64, sec)
+
+    # scutellum: small rounded triangle sitting on the elytral base
+    def sec2(t, th):
+        hw = 0.20 * np.sqrt(np.clip(t, 0, 1)) * end_round(t, 0.0, 0.25)
+        y = EL_Y1 - 0.02 - 0.34 * (1 - t)
+        tt = (y - EL_Y0) / (EL_Y1 - EL_Y0)
+        base = el_surface_top(tt) - 0.035
+        c, s = se(th, 2.5)
+        return c * hw, base + np.maximum(s, -0.2) * 0.045, 0.0
+
+    body_loft(part, "Chitin_Elytra", EL_Y1 - 0.36, EL_Y1 - 0.02, 30, 48, sec2)
+    build_object(part)
+
+
+# Pronotum ---------------------------------------------------------------------
+PR_Y0, PR_Y1 = -0.04, 1.43
+pr_hw = profile([(0.0, 1.55), (0.07, 1.66), (0.2, 1.62), (0.3, 1.70), (0.55, 1.75),
+                 (0.85, 1.75), (0.95, 1.72), (1.0, 1.66)], sigma=0.025)
+pr_top = profile([(0.0, 1.36), (0.15, 1.56), (0.45, 1.72), (0.75, 1.71), (0.92, 1.62),
+                  (1.0, 1.54)])
+pr_bot = profile([(0.0, 0.92), (0.3, 0.82), (0.6, 0.80), (0.9, 0.86), (1.0, 0.92)])
+
+
+def pronotum():
+    part = Part("Pronotum")
+
+    def sec(t, th):
+        hw = pr_hw(t) * end_round(t, 0.035, 0.03)
+        g = end_round(t, 0.07, 0.05)
+        top, bot = pr_top(t), pr_bot(t)
+        H = top - bot
+        zc = bot + 0.25 * H
+        upper = np.sin(th) >= 0
+        c1, s1 = se(th, 4.4)
+        c2, s2 = se(th, 2.4)
+        x = np.where(upper, c1, c2) * hw
+        z = zc + np.where(upper, s1 * 0.75 * H * g, s2 * 0.25 * H * g)
+        rel = x / np.maximum(hw, 1e-4)
+        arel = np.abs(rel)
+        # raised lateral rim + marginal furrow
+        rim = 0.025 * gauss(arel - 0.955, 0.025) - 0.018 * gauss(arel - 0.9, 0.03)
+        z = z + np.where(upper, rim, 0)
+        # faint median line and paired disc impressions
+        z = z + np.where(upper, -0.010 * gauss(x, 0.04) * smoothstep(0.1, 0.4, t), 0)
+        z = z + np.where(upper, -0.02 * gauss(arel * hw - 0.8, 0.25) * gauss(t - 0.45, 0.15), 0)
+        # shallow anterior emargination (head sits in it), slightly lobed base
+        front = smoothstep(0.75, 1.0, t)
+        rear = 1 - smoothstep(0.0, 0.3, t)
+        dy = -0.14 * front * np.clip(1 - arel ** 2.4, 0, 1)
+        dy = dy - 0.05 * rear * np.clip(1 - arel ** 2, 0, 1)
+        return x, z, dy
+
+    body_loft(part, "Chitin_Pronotum", PR_Y0, PR_Y1, 160, 320, sec)
+    build_object(part)
+
+
+# Head -------------------------------------------------------------------------
+HD_Y0, HD_Y1 = 1.10, 2.79
+hd_hw = profile([(0.0, 1.58), (0.2, 1.70), (0.5, 1.74), (0.62, 1.70), (0.7, 1.68),
+                 (0.8, 1.80), (0.9, 1.87), (1.0, 1.76)], sigma=0.025)
+hd_top = profile([(0.0, 1.46), (0.2, 1.55), (0.45, 1.78), (0.65, 1.76), (0.85, 1.58),
+                  (0.95, 1.44), (1.0, 1.34)])
+hd_bot = profile([(0.0, 0.84), (0.3, 0.70), (0.6, 0.67), (0.85, 0.72), (1.0, 0.82)])
+
+
+def head():
+    part = Part("Head")
+
+    def sec(t, th):
+        hw = hd_hw(t) * end_round(t, 0.0, 0.04)
+        g = end_round(t, 0.0, 0.06)
+        top, bot = hd_top(t), hd_bot(t)
+        H = top - bot
+        zc = bot + 0.35 * H
+        upper = np.sin(th) >= 0
+        c1, s1 = se(th, 4.6)
+        c2, s2 = se(th, 2.8)
+        x = np.where(upper, c1, c2) * hw
+        z = zc + np.where(upper, s1 * 0.65 * H * g, s2 * 0.35 * H * g)
+        rel = x / np.maximum(hw, 1e-4)
+        arel = np.abs(rel)
+        # concave frons, raised anterior margin, ridges running to the canthus
+        frons = -0.09 * gauss(x, 0.7) * smoothstep(0.55, 0.75, t) * (1 - smoothstep(0.85, 0.97, t))
+        lip = 0.03 * gauss(t - 0.92, 0.03) * gauss(x, 1.0)
+        ridge = 0.035 * gauss(arel - 0.8, 0.07) * gauss(t - 0.8, 0.10)
+        # transverse occipital crest
+        crest = 0.03 * gauss(t - 0.5, 0.08) * gauss(x, 1.1)
+        z = z + np.where(upper, frons + lip + ridge + crest, 0)
+        frontc = smoothstep(0.8, 1.0, t)
+        dy = -0.06 * smoothstep(0.85, 1.0, t) * gauss(x, 0.18)    # median notch
+        dy = dy - 0.08 * frontc * np.clip(1 - arel ** 6, 0, 1)     # projecting front angles
+        return x, z, dy
+
+    body_loft(part, "Chitin_Head", HD_Y0, HD_Y1, 150, 300, sec, cap0=True)
+
+    # labrum: plate between the mandible bases with three small points
+    def sec2(t, th):
+        hw = 0.42 * end_round(t, 0.0, 0.2)
+        c, s = se(th, 2.6)
+        x = c * hw
+        pts = 0.16 * gauss(x, 0.07) + 0.10 * gauss(np.abs(x) - 0.27, 0.06)
+        dy = pts * smoothstep(0.6, 1.0, t)
+        return x, 0.88 + s * 0.07 * end_round(t, 0.0, 0.3), dy
+
+    body_loft(part, "Chitin_Head", 2.62, 2.98, 30, 96, sec2)
+
+    # mentum (chin plate) underneath
+    def sec3(t, th):
+        hw = 0.5 * end_round(t, 0.2, 0.3)
+        c, s = se(th, 2.8)
+        return c * hw, 0.68 + s * 0.07, 0.0
+
+    body_loft(part, "Chitin_Ventral", 2.05, 2.75, 24, 48, sec3)
+    build_object(part)
+
+
+# Mandibles --------------------------------------------------------------------
+def mandible():
+    part = Part("Mandible")
+    pts = [(0.82, 2.55, 1.00), (1.15, 3.12, 1.06), (1.43, 3.60, 1.14),
+           (1.53, 4.05, 1.22), (1.49, 4.45, 1.26), (1.33, 4.75, 1.24)]
+    M = 340
+    C, T, N, B, L = spine_frames(pts, M, ref=(0, 0, 1))
+    inner = math.pi            # -N points toward the midline (right mandible)
+    teeth = [  # (s, half-width in s, height, angle offset towards dorsal, ang width)
+        (0.14, 0.070, 0.12, 0.20, 0.8),
+        (0.40, 0.075, 0.40, 0.30, 0.80),   # large dorso-inner tooth
+        (0.58, 0.028, 0.11, 0.05, 0.45),
+        (0.67, 0.026, 0.10, 0.05, 0.45),
+        (0.76, 0.024, 0.085, 0.05, 0.45),
+        (0.85, 0.022, 0.065, 0.03, 0.45),
+    ]
+
+    def sec(s, th):
+        a = 0.33 * (1 - s) ** 0.62 + 0.016
+        b = 0.17 * (1 - s) ** 0.55 + 0.014
+        c, sn = np.cos(th), np.sin(th)
+        # blade: thinner toward the inner cutting edge
+        blade = 1 - 0.45 * np.clip(-c, 0, 1) ** 1.5
+        u = a * c
+        v = b * sn * blade
+        # dorsal carina
+        v = v + 0.035 * (1 - s) * gauss(c, 0.35) * (sn > 0)
+        d = np.zeros_like(th)
+        for s0, hw, h, up, aw in teeth:
+            d += cone(s, th, s0, hw, h, inner - up, aw, p=1.9)
+        u = u + d * c
+        v = v + d * sn
+        return u, v, 0.0
+
+    loft(part, "Chitin_Mandible", C, T, N, B, sec, K=96, tip1=0.03)
+    build_object(part, mirror=True)
+
+
+# Eyes ---------------------------------------------------------------------------
+def eyes():
+    part = Part("Eye")
+    t = 0.68
+    hw = float(hd_hw(t))
+    y = HD_Y0 + t * (HD_Y1 - HD_Y0)
+    z = float(hd_bot(t) + 0.42 * (hd_top(t) - hd_bot(t)))
+    ellipsoid(part, "Eye", (hw - 0.10, y, z), (0.19, 0.16, 0.16),
+              axis=(0, 1, 0), K=48, M=32)
+    build_object(part, mirror=True)
+
+
+# Antennae -----------------------------------------------------------------------
+def antenna():
+    part = Part("Antenna")
+    a0 = np.array([1.55, 2.60, 0.95])
+    a1 = np.array([2.72, 2.90, 1.18])          # elbow
+    # scape (long first segment), slightly club-shaped
+    tube(part, "Chitin_Leg", [a0, (2.12, 2.78, 1.10), a1],
+         lambda s: 0.042 + 0.022 * s ** 2, K=24, tip1=0.01)
+    ellipsoid(part, "Joint_Membrane", a1, (0.05, 0.05, 0.05), K=16, M=10)
+    # funicle: 6 bead-like segments
+    fdir = np.array([0.50, 0.70, 0.04])
+    fdir = fdir / np.linalg.norm(fdir)
+    p = a1.copy()
+    for i in range(6):
+        seg = 0.085
+        q = p + fdir * seg
+        tube(part, "Chitin_Leg", [p, (p + q) / 2, q],
+             lambda s: 0.026 + 0.017 * math.sin(math.pi * min(s, 1)) ** 0.8, K=16)
+        p = q
+    # lamellate club: 4 plates projecting to the outer side (a comb)
+    cdir = np.array([0.62, 0.75, 0.0])
+    cdir /= np.linalg.norm(cdir)
+    side = np.cross(cdir, [0, 0, 1])
+    side = -side / np.linalg.norm(side)
+    tube(part, "Chitin_Leg", [p - cdir * 0.02, p + cdir * 0.09, p + cdir * 0.19],
+         lambda s: 0.03, K=16)
+    for i in range(4):
+        c = p + cdir * (0.03 + 0.048 * i)
+        L = 0.10 + (0.025 if 0 < i < 3 else 0.0)
+        ellipsoid(part, "Antenna_Club", c + side * L * 0.6,
+                  (L, 0.062, 0.020), axis=side, up=cdir, K=24, M=14)
+    build_object(part, mirror=True)
+
+
+# Mouthparts ---------------------------------------------------------------------
+def mouthparts():
+    part = Part("Mouthparts")
+    # maxillary palps (4 segments) and labial palps (3 segments)
+    for base, dirs, lens, r in (
+        ((0.42, 2.72, 0.70), [(0.35, 0.6, -0.25), (0.2, 0.8, -0.4), (0.1, 0.9, -0.3), (0.0, 1, -0.2)],
+         [0.10, 0.12, 0.10, 0.16], 0.030),
+        ((0.18, 2.70, 0.66), [(0.25, 0.8, -0.35), (0.15, 0.9, -0.3), (0.05, 1.0, -0.2)],
+         [0.09, 0.10, 0.14], 0.024),
+    ):
+        p = np.array(base)
+        for d, L in zip(dirs, lens):
+            d = np.array(d, float)
+            d /= np.linalg.norm(d)
+            q = p + d * L
+            tube(part, "Chitin_Tarsus", [p, (p + q) / 2, q],
+                 lambda s, r=r: r * (0.8 + 0.3 * math.sin(math.pi * s)), K=14)
+            p = q
+    # orange setal brushes of the maxillae, visible at the mandible bases
+    ellipsoid(part, "Setae_Orange", (0.58, 2.84, 0.82), (0.08, 0.05, 0.04),
+              axis=(0.3, 1, -0.2), K=24, M=14)
+    ellipsoid(part, "Setae_Orange", (0.32, 2.90, 0.76), (0.07, 0.04, 0.035),
+              axis=(0.1, 1, -0.3), K=20, M=12)
+    build_object(part, mirror=True)
+
+
+# Legs ---------------------------------------------------------------------------
+
+def spike(part, mat, base, direction, length, r0, bend=(0, 0, -1), bend_amt=0.15):
+    d = np.array(direction, float)
+    d /= np.linalg.norm(d)
+    bend = np.array(bend, float)
+    p0 = np.array(base, float)
+    p1 = p0 + d * length * 0.5 + bend * length * bend_amt * 0.3
+    p2 = p0 + d * length + bend * length * bend_amt
+    tube(part, mat, [p0, p1, p2], lambda s: r0 * (1 - s) ** 0.9 + 0.002, K=12,
+         M=14, tip1=0.004)
+
+
+def leg(name, coxa, f0, knee, t1, tarsus, femur_r, tibia_r, front=False):
+    part = Part(name)
+    coxa, f0, knee, t1 = map(lambda v: np.array(v, float), (coxa, f0, knee, t1))
+    # coxa + trochanter
+    ellipsoid(part, "Chitin_Leg", coxa, (0.18, 0.15, 0.12), axis=f0 - coxa, K=32, M=18)
+    ellipsoid(part, "Chitin_Leg", (coxa + f0) / 2 + np.array([0, 0, -0.02]),
+              (0.13, 0.085, 0.075), axis=f0 - coxa, K=24, M=14)
+    # femur: flattened, bowed upward
+    fmid = (f0 + knee) / 2 + np.array([0, 0, 0.08])
+    tube(part, "Chitin_Leg", [f0, fmid, knee],
+         lambda s: femur_r * (0.78 + 0.32 * math.sin(math.pi * s) ** 0.6) * (1 - 0.15 * s),
+         K=40, flat=0.62)
+    ellipsoid(part, "Joint_Membrane", knee, (0.075, 0.07, 0.07), K=20, M=12)
+
+    # tibia: widens distally; outer edge armed with teeth (fossorial fore tibia)
+    tdir = t1 - knee
+    outward = np.array([1.0, 0.0, 0.25]) if front else np.array([0.9, 0.0, 0.5])
+    # angle of "outward" in the tibia frame
+    C, T, N, B, L = spine_frames([knee, (knee + t1) / 2, t1], 20)
+    mid = 10
+    oa = math.atan2(np.dot(outward, B[mid]), np.dot(outward, N[mid]))
+    if front:
+        bumps = [(s, 0.05, 0.05 + 0.015 * k, oa, 0.55)
+                 for k, s in enumerate((0.45, 0.58, 0.70, 0.81, 0.92))]
+        bumps.append((0.985, 0.07, 0.08, oa + 0.6, 0.6))
+        bumps.append((0.985, 0.07, 0.08, oa - 0.6, 0.6))
+    else:
+        bumps = [(0.5, 0.05, 0.04, oa, 0.5), (0.72, 0.05, 0.045, oa, 0.5)]
+    tmid = (knee + t1) / 2 + np.cross(tdir, [0, 0, 1]) * 0.0 + np.array([0, 0, 0.04])
+    tube(part, "Chitin_Leg", [knee, tmid, t1],
+         lambda s: tibia_r * (0.62 + 0.48 * s ** 1.2), K=40, flat=0.8, bumps=bumps)
+    # fringe of small spines along the tibia's outer/lower edge
+    Ct, Tt, Nt, Bt, Lt = spine_frames([knee, tmid, t1], 40)
+    n_sp = 0 if front else 3
+    for k in range(n_sp):
+        i = int(8 + k * (30 / n_sp))
+        r = tibia_r * (0.62 + 0.48 * (i / 39) ** 1.2)
+        ang = oa + (0.9 if k % 2 else -0.9)
+        dvec = math.cos(ang) * Nt[i] + math.sin(ang) * Bt[i]
+        base = Ct[i] + dvec * r * 0.85
+        spike(part, "Chitin_Leg", base, dvec + Tt[i] * 1.2, 0.05, 0.012)
+    # apical spurs
+    tar = np.array(tarsus[1], float) - t1
+    for sgn in (-1, 1):
+        dvec = tar / np.linalg.norm(tar) + sgn * 0.5 * Nt[-1] - 0.3 * Bt[-1]
+        spike(part, "Chitin_Leg", t1 + Nt[-1] * sgn * 0.03, dvec, 0.12, 0.020)
+    ellipsoid(part, "Joint_Membrane", t1, (0.05, 0.05, 0.05), K=16, M=10)
+
+    # tarsus: 5 segments, last one long, ending in a pair of claws
+    poly, _ = resample(catmull_rom([t1] + [np.array(p, float) for p in tarsus[1:]]), 400)
+    seglen = np.linalg.norm(np.diff(poly, axis=0), axis=1)
+    cum = np.concatenate([[0], np.cumsum(seglen)])
+    total = cum[-1]
+    fracs = [0.0, 0.17, 0.31, 0.45, 0.59, 1.0]
+    for k in range(5):
+        a, b = fracs[k] * total, fracs[k + 1] * total
+        sel = np.linspace(a + 0.008, b, 8)
+        pts = np.stack([np.interp(sel, cum, poly[:, j]) for j in range(3)], 1)
+        r0 = 0.050 if k < 4 else 0.042
+        tube(part, "Chitin_Tarsus", pts,
+             lambda s, r0=r0: r0 * (0.65 + 0.45 * s ** 1.5 - 0.15 * (s > 0.92)),
+             K=20, flat=0.85, M=24)
+        # tiny ventral setae pads (golden) at segment ends
+        if k < 4:
+            ellipsoid(part, "Setae_Orange", pts[-1] + np.array([0, 0, -0.025]),
+                      (0.025, 0.03, 0.012), axis=pts[-1] - pts[-2], K=12, M=8)
+    tip = poly[-1]
+    tdir2 = (poly[-1] - poly[-12])
+    tdir2 /= np.linalg.norm(tdir2)
+    lat = np.cross(tdir2, [0, 0, 1])
+    lat /= np.linalg.norm(lat)
+    for sgn in (-1, 1):
+        p0 = tip - tdir2 * 0.01
+        p1 = tip + tdir2 * 0.07 + lat * sgn * 0.035 + np.array([0, 0, 0.005])
+        p2 = tip + tdir2 * 0.12 + lat * sgn * 0.055 + np.array([0, 0, -0.035])
+        p3 = tip + tdir2 * 0.13 + lat * sgn * 0.06 + np.array([0, 0, -0.08])
+        tube(part, "Chitin_Mandible", [p0, p1, p2, p3],
+             lambda s: 0.016 * (1 - s) ** 0.8 + 0.002, K=12, M=24, tip1=0.005)
+    build_object(part, mirror=True)
+
+
+def legs():
+    # Fore leg as in the specimen: femur angled back under the pronotum,
+    # the toothed tibia running forward along the side of the head.
+    leg("Leg_Fore",
+        coxa=(0.50, 1.05, 0.52), f0=(0.70, 1.00, 0.50), knee=(2.06, 0.55, 0.62),
+        t1=(2.28, 2.12, 0.12),
+        tarsus=[(2.28, 2.12, 0.12), (2.35, 2.42, 0.10), (2.42, 2.72, 0.06), (2.47, 2.96, 0.03)],
+        femur_r=0.16, tibia_r=0.115, front=True)
+    leg("Leg_Mid",
+        coxa=(0.60, -0.40, 0.56), f0=(0.80, -0.46, 0.56), knee=(2.05, -0.80, 0.78),
+        t1=(2.65, -1.70, 0.11),
+        tarsus=[(2.65, -1.70, 0.11), (2.85, -2.00, 0.10), (3.02, -2.30, 0.06), (3.12, -2.55, 0.03)],
+        femur_r=0.145, tibia_r=0.10)
+    leg("Leg_Hind",
+        coxa=(0.70, -1.05, 0.50), f0=(0.90, -1.15, 0.50), knee=(1.95, -2.15, 0.72),
+        t1=(2.35, -3.30, 0.11),
+        tarsus=[(2.35, -3.30, 0.11), (2.45, -3.62, 0.10), (2.53, -3.90, 0.06), (2.58, -4.12, 0.03)],
+        femur_r=0.145, tibia_r=0.10)
+# --------------------------------------------------------------------------
+# scene: lights, backdrop, cameras, render settings
+# --------------------------------------------------------------------------
+def look_at(obj, target):
+    d = Vector(target) - obj.location
+    obj.rotation_euler = d.to_track_quat("-Z", "Y").to_euler()
+
+
+def setup_scene(samples):
+    sc = bpy.context.scene
+    sc.unit_settings.system = "METRIC"
+    sc.unit_settings.scale_length = 0.01
+    sc.unit_settings.length_unit = "CENTIMETERS"
+    sc.render.engine = "CYCLES"
+    sc.cycles.device = "CPU"
+    sc.cycles.samples = samples
+    sc.cycles.use_adaptive_sampling = True
+    sc.cycles.use_denoising = True
+    sc.cycles.max_bounces = 8
+    sc.render.film_transparent = False
+    sc.view_settings.view_transform = "AgX"
+    sc.view_settings.look = "AgX - Medium High Contrast"
+
+    world = bpy.data.worlds.new("Studio")
+    world.use_nodes = True
+    wn = world.node_tree.nodes
+    wl = world.node_tree.links
+    bgn = wn["Background"]
+    bgn.inputs["Color"].default_value = (0.8, 0.82, 0.85, 1)
+    bgn.inputs["Strength"].default_value = 0.03
+    cam_bg = wn.new("ShaderNodeBackground")
+    cam_bg.inputs["Color"].default_value = (0.86, 0.86, 0.86, 1)
+    cam_bg.inputs["Strength"].default_value = 1.0
+    lp = wn.new("ShaderNodeLightPath")
+    mixw = wn.new("ShaderNodeMixShader")
+    wl.new(lp.outputs["Is Camera Ray"], mixw.inputs[0])
+    wl.new(bgn.outputs["Background"], mixw.inputs[1])
+    wl.new(cam_bg.outputs["Background"], mixw.inputs[2])
+    wl.new(mixw.outputs["Shader"], wn["World Output"].inputs["Surface"])
+    sc.world = world
+
+    # seamless backdrop (floor curving up behind)
+    me = bpy.data.meshes.new("Backdrop")
+    verts, faces = [], []
+    nx, ny = 2, 40
+    for j in range(ny + 1):
+        a = j / ny
+        if a < 0.6:
+            y, z = -40 + a / 0.6 * 55, 0.0
+        else:
+            ang = (a - 0.6) / 0.4 * (math.pi / 2)
+            y, z = 15 + 12 * math.sin(ang), 12 * (1 - math.cos(ang))
+        for i in range(nx + 1):
+            verts.append((-40 + 80 * i / nx, y, z))
+    for j in range(ny):
+        for i in range(nx):
+            a = j * (nx + 1) + i
+            faces.append([a, a + 1, a + nx + 2, a + nx + 1])
+    me.from_pydata(verts, [], faces)
+    me.shade_smooth()
+    me.materials.append(MATERIALS["Backdrop"])
+    bd = bpy.data.objects.new("Backdrop", me)
+    sc.collection.objects.link(bd)
+
+    def area(name, loc, target, size, power, color=(1, 1, 1)):
+        ld = bpy.data.lights.new(name, "AREA")
+        ld.size = size
+        ld.energy = power
+        ld.color = color
+        lo = bpy.data.objects.new(name, ld)
+        lo.location = loc
+        look_at(lo, target)
+        sc.collection.objects.link(lo)
+        return lo
+
+    def no_gloss(lo):
+        lo.visible_glossy = False
+
+    area("Key", (-6, -5, 12), (0, 0, 0.8), 4, 3200, (1.0, 0.97, 0.92))
+    area("Fill", (9, 3, 6), (0, 0, 0.8), 6, 650, (0.92, 0.95, 1.0))
+    area("Rim", (2, 12, 7), (0, 0, 1.0), 3, 1800)
+    area("Softbox", (0, -1, 14), (0, -1, 0), 4, 900)
+    no_gloss(area("Backdrop_Wash", (0, -8, 18), (0, 6, 0), 20, 9000))
+
+    cams = {}
+
+    def cam(name, loc, target, lens=None, ortho=None):
+        cd = bpy.data.cameras.new(name)
+        if ortho:
+            cd.type = "ORTHO"
+            cd.ortho_scale = ortho
+        else:
+            cd.lens = lens
+        cd.clip_start = 0.1
+        cd.clip_end = 500
+        co = bpy.data.objects.new(name, cd)
+        co.location = loc
+        look_at(co, target)
+        sc.collection.objects.link(co)
+        cams[name] = co
+        return co
+
+    c = cam("Cam_Top", (0, 0.55, 40), (0, 0.55, 0), ortho=10.6)
+    c.rotation_euler = (0, 0, 0)
+    cam("Cam_Side", (-40, 0.45, 1.2), (0, 0.45, 1.0), lens=135)
+    cam("Cam_ThreeQuarter", (-12.5, 13.5, 8.0), (0.0, 0.4, 0.9), lens=85)
+    cam("Cam_HeadCloseup", (-6.0, 9.5, 3.8), (0.0, 2.9, 1.1), lens=80)
+    cam("Cam_Low", (11, 10.5, 1.8), (0.0, 0.6, 0.9), lens=70)
+    sc.camera = cams["Cam_ThreeQuarter"]
+    return cams
+
+
+def render_all(cams, percent=100, only=None):
+    sc = bpy.context.scene
+    sc.render.resolution_percentage = percent
+    out = os.path.join(HERE, "renders")
+    os.makedirs(out, exist_ok=True)
+    shots = [("Cam_Top", 1000, 1300), ("Cam_Side", 1600, 800),
+             ("Cam_ThreeQuarter", 1600, 1000), ("Cam_HeadCloseup", 1600, 1000),
+             ("Cam_Low", 1600, 900)]
+    for name, w, h in shots:
+        if only and name not in only:
+            continue
+        sc.camera = cams[name]
+        sc.render.resolution_x = w
+        sc.render.resolution_y = h
+        sc.render.filepath = os.path.join(out, name.replace("Cam_", "").lower() + ".png")
+        bpy.ops.render.render(write_still=True)
+        print("rendered", sc.render.filepath)
+    sc.camera = cams["Cam_ThreeQuarter"]
+
+
+# --------------------------------------------------------------------------
+def main():
+    global COLLECTION, ROOT
+    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
+    do_render = "--render" in argv
+    samples = 128
+    if "--samples" in argv:
+        samples = int(argv[argv.index("--samples") + 1])
+    percent = int(argv[argv.index("--percent") + 1]) if "--percent" in argv else 100
+    only = argv[argv.index("--only") + 1].split(",") if "--only" in argv else None
+
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    make_materials()
+    COLLECTION = bpy.data.collections.new("StagBeetle")
+    bpy.context.scene.collection.children.link(COLLECTION)
+    ROOT = bpy.data.objects.new("StagBeetle", None)
+    ROOT.empty_display_type = "ARROWS"
+    COLLECTION.objects.link(ROOT)
+
+    elytra()
+    mesothorax()
+    pronotum()
+    head()
+    ventral()
+    mandible()
+    eyes()
+    antenna()
+    mouthparts()
+    legs()
+
+    cams = setup_scene(samples)
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, "stag_beetle.blend"),
+                                compress=True)
+    print("saved", os.path.join(HERE, "stag_beetle.blend"))
+    if do_render:
+        render_all(cams, percent, only)
+
+
+if __name__ == "__main__":
+    main()
