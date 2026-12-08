@@ -151,20 +151,20 @@ def head_mod(p):
     if p.z > 0:
         k = max(0.0, 1 - (p.x / 22) ** 2) * max(0.0, 1 - (p.y / 11) ** 2)
         p.z -= 1.4 * k * min(1.0, p.z / 4)
-    p.z += 0.2 * p.y
+    p.z += 0.12 * p.y
     return p
 
 
 def pron_mod(p):
     """前胸往前隆起。"""
-    p.z += 0.12 * p.y
+    p.z += 0.08 * p.y
     return p
 
 
 def on_head(p, dz=0.0):
     """頭上的小構造：跟著頭一起抬高、仰起。"""
     x, y, z = p
-    return (x, y, z + 14 + 0.32 * (y - 96) + dz)
+    return (x, y, z + 12 + 0.24 * (y - 96) + dz)
 
 
 # 鞘翅：高拱、U 字形 (肩膀方、尾端圓)
@@ -176,46 +176,44 @@ superquad("elytra_rim", (0, 29.3, 20.6), (25.3, 30.6, 1.0), a_front=3.6, a_back=
 # 中胸 (前胸和鞘翅之間的細腰)
 ellipsoid("mesothorax", (0, 59.5, 20), (14, 5, 8))
 # 前胸背板：寬、側緣銳利
-superquad("pronotum", (0, 72, 22), (31.5, 12.5, 9.5), a_front=4.0, a_back=3.0, b=2.0,
-          z_low=9, taper_front=0.03, taper_back=0.12, mod=pron_mod)
+superquad("pronotum", (0, 72.3, 22), (31.5, 12.8, 9.5), a_front=6.0, a_back=4.0, b=2.6,
+          z_low=9, taper_front=0.06, taper_back=0.10, mod=pron_mod)
 # 頸
-ellipsoid("neck", (0, 85, 24), (18, 4.5, 7.5))
 # 頭：平扁的大板子，前端較寬
-superquad("head", (0, 96, 27), (28, 12.5, 9), a_front=4.5, a_back=3.0, b=2.6,
-          z_low=9, taper_front=-0.06, taper_back=0.06, mod=head_mod)
+superquad("head", (0, 96.6, 25), (29, 12.5, 7.5), a_front=6.0, a_back=6.0, b=3.0,
+          z_low=8, taper_front=-0.05, taper_back=0.0, mod=head_mod)
 # 腹面 (胸部、腹部)，讓腳的根部有地方接
 ellipsoid("sternum", (0, 62, 15), (14, 16, 5.5))
 ellipsoid("abdomen", (0, 32, 15.5), (19, 28, 6))
 
 # 頭的細節
 for s, t in ((1, "R"), (-1, "L")):
-    ellipsoid(f"canthus_{t}", mirror(on_head((28.3, 102.5, 12.8), 0.6), s), (4.5, 6.5, 2.2))
-    ellipsoid(f"eye_{t}", mirror(on_head((28.6, 94.5, 11.8), 0.5), s), (2.2, 2.6, 2.4))
-ellipsoid("clypeus", on_head((0, 108.5, 11.5)), (6.0, 2.6, 1.8))
+    ellipsoid(f"eye_{t}", mirror(on_head((28.4, 93, 11.8)), s), (2.0, 2.4, 2.2))
+ellipsoid("clypeus", on_head((0, 109.5, 11.5)), (6.0, 2.6, 1.8))
 
 # ====================================================================== 大顎
 for s, t in ((1, "R"), (-1, "L")):
-    path = [(15, 104, 28.5), (21, 113, 30.2), (26, 122, 31.6), (28, 131, 32.6),
-            (26.5, 139, 33.0), (22, 145, 32.6), (16.5, 148, 31.8)]
+    path = [(15, 104, 26.5), (21, 113, 28.2), (26, 122, 29.6), (28, 131, 30.6),
+            (26.5, 139, 31.0), (22, 145, 30.6), (16.5, 148, 29.8)]
     tube(f"mandible_{t}", [mirror(p, s) for p in path],
          [6.5, 6.3, 5.7, 4.9, 4.0, 2.8, 1.4], sides=28, squash_z=0.5)
-    ellipsoid(f"mandible_tip_{t}", mirror((16.5, 148, 31.8), s), (1.4, 1.4, 0.8))
+    ellipsoid(f"mandible_tip_{t}", mirror((16.5, 148, 29.8), s), (1.4, 1.4, 0.8))
     # 內側的齒：基部小齒、中段大齒、前段兩顆小鋸齒
     for i, (b0, b1, r0, r1) in enumerate((
-            ((17, 112, 30.0), (12.5, 114.5, 30.0), 2.4, 0.8),
-            ((23, 123, 31.7), (16, 128, 32.2), 3.4, 0.9),
-            ((24.5, 132, 32.6), (20, 135.5, 32.8), 1.8, 0.6),
-            ((24, 138.5, 32.9), (19, 141.5, 33.0), 1.6, 0.55))):
+            ((17, 112, 28.0), (12.5, 114.5, 28.0), 2.4, 0.8),
+            ((23, 123, 29.7), (16, 128, 30.2), 3.4, 0.9),
+            ((24.5, 132, 30.6), (20, 135.5, 30.8), 1.8, 0.6),
+            ((24, 138.5, 30.9), (19, 141.5, 31.0), 1.6, 0.55))):
         spike(f"mand_tooth_{t}{i}", mirror(b0, s), mirror(b1, s), r0, r1, squash_z=0.6)
 
 # ====================================================================== 觸角：柄節 + 膝狀轉折 + 鞭節 + 鰓片錘節
 for s, t in ((1, "R"), (-1, "L")):
-    tube(f"scape_{t}", [mirror(p, s) for p in ((24, 100, 25.5), (31, 103, 26.5), (38, 104.5, 27))],
+    tube(f"scape_{t}", [mirror(p, s) for p in ((24, 100, 23.5), (31, 103, 24.5), (38, 104.5, 25))],
          [1.8, 1.6, 1.5], sides=14)
-    ellipsoid(f"elbow_{t}", mirror((38, 104.5, 27), s), (1.6, 1.6, 1.6))
-    beads(f"funicle_{t}", mirror((38, 104.5, 27), s), mirror((45, 113, 25), s), 4, 1.25, 0.95)
-    end = Vector((45, 113, 25))
-    d = (end - Vector((38, 104.5, 27))).normalized()
+    ellipsoid(f"elbow_{t}", mirror((38, 104.5, 25), s), (1.6, 1.6, 1.6))
+    beads(f"funicle_{t}", mirror((38, 104.5, 25), s), mirror((45, 113, 23), s), 4, 1.25, 0.95)
+    end = Vector((45, 113, 23))
+    d = (end - Vector((38, 104.5, 25))).normalized()
     ang = math.degrees(math.atan2(d.y, d.x)) - 90
     for i in range(3):
         c = end + d * (0.6 + 1.2 * i)
