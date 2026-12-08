@@ -250,7 +250,6 @@ def ellipsoid(part, mat, center, radii, axis=(0, 0, 1), up=(0, 0, 1), K=32, M=20
 
 
 MATERIALS = {}
-LIFT = 0.25          # body raised on the legs (cm)
 COLLECTION = None
 ROOT = None
 
@@ -281,8 +280,6 @@ def build_object(part, mirror=False, suffix=""):
         bm.free()
         me.shade_smooth()
         ob = bpy.data.objects.new(name, me)
-        if not part.name.startswith("Leg"):
-            ob.location.z = LIFT
         COLLECTION.objects.link(ob)
         ob.parent = ROOT
         objs.append(ob)
@@ -427,15 +424,15 @@ def make_materials():
                         coat_rough=0.25, bump_scale=300, bump_strength=0.35,
                         pits=1.0, pit_scale=55,
                         tint=(0.030, 0.016, 0.010), tint_amount=0.5)
-    principled_material("Chitin_Mandible", (0.011, 0.008, 0.007), 0.34, coat=0.6,
-                        coat_rough=0.07, bump_scale=350, bump_strength=0.12,
+    principled_material("Chitin_Mandible", (0.011, 0.008, 0.007), 0.32, coat=0.6,
+                        coat_rough=0.06, bump_scale=350, bump_strength=0.12,
                         pits=0.35, pit_scale=80,
-                        tint=(0.030, 0.014, 0.009), tint_amount=0.7)
-    principled_material("Chitin_Leg", (0.011, 0.008, 0.007), 0.38, coat=0.45,
+                        tint=(0.028, 0.014, 0.009), tint_amount=0.7)
+    principled_material("Chitin_Leg", (0.016, 0.009, 0.007), 0.33, coat=0.5,
                         coat_rough=0.08, bump_scale=300, bump_strength=0.12,
                         pits=0.4, pit_scale=90,
                         tint=(0.055, 0.022, 0.012), tint_amount=0.7)
-    principled_material("Chitin_Tarsus", (0.016, 0.010, 0.008), 0.40, coat=0.3,
+    principled_material("Chitin_Tarsus", (0.040, 0.016, 0.009), 0.38, coat=0.3,
                         coat_rough=0.1, bump_scale=300, bump_strength=0.1,
                         tint=(0.10, 0.040, 0.018), tint_amount=0.6)
     principled_material("Chitin_Ventral", (0.012, 0.009, 0.008), 0.45, coat=0.3,
@@ -445,7 +442,7 @@ def make_materials():
     principled_material("Eye", (0.012, 0.010, 0.010), 0.15, coat=1.0,
                         coat_rough=0.02, bump_scale=600, bump_strength=0.3,
                         facets=1.0, tint=(0.06, 0.03, 0.02), tint_amount=0.5)
-    principled_material("Antenna_Club", (0.016, 0.011, 0.009), 0.65, sheen=0.5,
+    principled_material("Antenna_Club", (0.045, 0.026, 0.016), 0.75, sheen=0.8,
                         bump_scale=500, bump_strength=0.35,
                         tint=(0.09, 0.05, 0.025), tint_amount=0.6)
     principled_material("Setae_Orange", (0.16, 0.07, 0.025), 0.85, sheen=1.0,
@@ -476,17 +473,17 @@ def make_materials():
 
 # Elytra ---------------------------------------------------------------------
 EL_Y0, EL_Y1 = -3.575, -0.14
-el_top = profile([(0.0, 1.00), (0.07, 1.38), (0.2, 1.76), (0.4, 2.02), (0.6, 2.06),
-                  (0.8, 1.96), (0.93, 1.80), (1.0, 1.70)])
-el_bot = profile([(0.0, 1.00), (0.08, 0.92), (0.35, 0.82), (0.7, 0.82), (0.9, 0.88),
-                  (1.0, 0.95)])
+el_top = profile([(0.0, 0.98), (0.07, 1.26), (0.2, 1.56), (0.4, 1.76), (0.6, 1.80),
+                  (0.8, 1.73), (0.93, 1.60), (1.0, 1.50)])
+el_bot = profile([(0.0, 0.98), (0.08, 0.88), (0.35, 0.76), (0.7, 0.75), (0.9, 0.80),
+                  (1.0, 0.86)])
 
 
 def el_halfwidth(t):
     te = 0.44
     ell = np.sqrt(np.clip(1 - ((te - t) / te) ** 2, 0, 1))
     w = np.where(t < te, ell, 1.0 - 0.02 * ((t - te) / (1 - te)) ** 2)
-    return 1.50 * w * end_round(t, 0, 0.03)
+    return 1.42 * w * end_round(t, 0, 0.03)
 
 
 def el_surface_top(t):
@@ -506,7 +503,7 @@ def elytra():
         H = top - bot
         zc = bot + 0.32 * H
         ht, hb = 0.68 * H * g, 0.32 * H * g
-        c1, s1 = se(th, 2.15)
+        c1, s1 = se(th, 2.3)
         c2, s2 = se(th, 2.0)
         upper = np.sin(th) >= 0
         x = np.where(upper, c1, c2) * hw
@@ -545,8 +542,8 @@ def ventral():
         hw = 1.26 * np.where(t < te, ell, 1.0) * end_round(t, 0, 0.06)
         g = end_round(t, 0.06, 0.06)
         bot = ab_bot(t)
-        top = 1.10
-        c, s = se(th, 2.3)
+        top = 0.98
+        c, s = se(th, 3.4)
         zc = bot + 0.55 * (top - bot)
         z = zc + s * np.where(s < 0, 0.55, 0.45) * (top - bot) * g
         # sternite sutures (5 visible ventrites)
@@ -581,7 +578,7 @@ def mesothorax():
         g = end_round(t, 0.2, 0.2)
         hw = 0.86 * g
         c, s = se(th, 2.4)
-        return c * hw, 1.15 + s * 0.36 * g, 0.0
+        return c * hw, 0.98 + s * 0.30 * g, 0.0
 
     body_loft(part, "Chitin_Ventral", -0.55, 0.2, 40, 64, sec)
 
@@ -599,12 +596,12 @@ def mesothorax():
 
 
 # Pronotum ---------------------------------------------------------------------
-PR_Y0, PR_Y1 = -0.04, 1.50
+PR_Y0, PR_Y1 = -0.04, 1.43
 pr_hw = profile([(0.0, 1.55), (0.07, 1.66), (0.2, 1.62), (0.3, 1.70), (0.55, 1.75),
                  (0.85, 1.75), (0.95, 1.72), (1.0, 1.66)], sigma=0.025)
-pr_top = profile([(0.0, 1.58), (0.15, 1.84), (0.45, 1.95), (0.78, 1.95), (0.93, 1.86),
-                  (1.0, 1.74)])
-pr_bot = profile([(0.0, 1.02), (0.4, 0.92), (0.7, 0.92), (1.0, 1.02)])
+pr_top = profile([(0.0, 1.36), (0.15, 1.56), (0.45, 1.72), (0.75, 1.71), (0.92, 1.62),
+                  (1.0, 1.54)])
+pr_bot = profile([(0.0, 0.92), (0.3, 0.82), (0.6, 0.80), (0.9, 0.86), (1.0, 0.92)])
 
 
 def pronotum():
@@ -617,10 +614,9 @@ def pronotum():
         H = top - bot
         zc = bot + 0.25 * H
         upper = np.sin(th) >= 0
-        c1, s1 = se(th, 6.0)
+        c1, s1 = se(th, 3.0)
         c2, s2 = se(th, 2.4)
-        # side walls slant inward below the sharp lateral edge
-        x = np.where(upper, c1, c2 * (1 - 0.22 * np.abs(s2) ** 0.7)) * hw
+        x = np.where(upper, c1, c2) * hw
         z = zc + np.where(upper, s1 * 0.75 * H * g, s2 * 0.25 * H * g)
         rel = x / np.maximum(hw, 1e-4)
         arel = np.abs(rel)
@@ -633,7 +629,7 @@ def pronotum():
         # shallow anterior emargination (head sits in it), slightly lobed base
         front = smoothstep(0.75, 1.0, t)
         rear = 1 - smoothstep(0.0, 0.3, t)
-        dy = -0.10 * front * np.clip(1 - arel ** 2.4, 0, 1)
+        dy = -0.14 * front * np.clip(1 - arel ** 2.4, 0, 1)
         dy = dy - 0.05 * rear * np.clip(1 - arel ** 2, 0, 1)
         return x, z, dy
 
@@ -642,11 +638,12 @@ def pronotum():
 
 
 # Head -------------------------------------------------------------------------
-HD_Y0, HD_Y1 = 1.00, 2.70
-hd_hw = profile([(0.0, 1.42), (0.3, 1.52), (0.45, 1.50), (0.6, 1.58), (0.8, 1.64),
-                 (0.92, 1.58), (1.0, 1.38)], sigma=0.025)
-hd_top = profile([(0.0, 1.62), (0.3, 1.63), (0.6, 1.50), (0.85, 1.34), (1.0, 1.18)])
-hd_bot = profile([(0.0, 0.84), (0.3, 0.74), (0.6, 0.74), (0.85, 0.80), (1.0, 0.88)])
+HD_Y0, HD_Y1 = 1.10, 2.79
+hd_hw = profile([(0.0, 1.58), (0.2, 1.70), (0.5, 1.74), (0.62, 1.70), (0.7, 1.68),
+                 (0.8, 1.80), (0.9, 1.87), (1.0, 1.76)], sigma=0.025)
+hd_top = profile([(0.0, 1.46), (0.2, 1.55), (0.45, 1.78), (0.65, 1.76), (0.85, 1.58),
+                  (0.95, 1.44), (1.0, 1.34)])
+hd_bot = profile([(0.0, 0.84), (0.3, 0.70), (0.6, 0.67), (0.85, 0.72), (1.0, 0.82)])
 
 
 def head():
@@ -659,9 +656,9 @@ def head():
         H = top - bot
         zc = bot + 0.35 * H
         upper = np.sin(th) >= 0
-        c1, s1 = se(th, 5.0)
-        c2, s2 = se(th, 2.8)
-        x = np.where(upper, c1, c2 * (1 - 0.15 * np.abs(s2) ** 0.7)) * hw
+        c1, s1 = se(th, 3.3)
+        c2, s2 = se(th, 3.0)
+        x = np.where(upper, c1, c2) * hw
         z = zc + np.where(upper, s1 * 0.65 * H * g, s2 * 0.35 * H * g)
         rel = x / np.maximum(hw, 1e-4)
         arel = np.abs(rel)
@@ -670,7 +667,7 @@ def head():
         lip = 0.03 * gauss(t - 0.92, 0.03) * gauss(x, 1.0)
         ridge = 0.035 * gauss(arel - 0.8, 0.07) * gauss(t - 0.8, 0.10)
         # transverse occipital crest
-        crest = 0.0 * x
+        crest = 0.03 * gauss(t - 0.5, 0.08) * gauss(x, 1.1)
         z = z + np.where(upper, frons + lip + ridge + crest, 0)
         frontc = smoothstep(0.8, 1.0, t)
         dy = -0.06 * smoothstep(0.85, 1.0, t) * gauss(x, 0.18)    # median notch
@@ -686,40 +683,40 @@ def head():
         x = c * hw
         pts = 0.16 * gauss(x, 0.07) + 0.10 * gauss(np.abs(x) - 0.27, 0.06)
         dy = pts * smoothstep(0.6, 1.0, t)
-        return x, 0.98 + s * 0.07 * end_round(t, 0.0, 0.3), dy
+        return x, 0.88 + s * 0.07 * end_round(t, 0.0, 0.3), dy
 
-    body_loft(part, "Chitin_Head", 2.52, 2.90, 30, 96, sec2)
+    body_loft(part, "Chitin_Head", 2.62, 2.98, 30, 96, sec2)
 
     # mentum (chin plate) underneath
     def sec3(t, th):
         hw = 0.5 * end_round(t, 0.2, 0.3)
         c, s = se(th, 2.8)
-        return c * hw, 0.76 + s * 0.07, 0.0
+        return c * hw, 0.68 + s * 0.07, 0.0
 
-    body_loft(part, "Chitin_Ventral", 1.95, 2.62, 24, 48, sec3)
+    body_loft(part, "Chitin_Ventral", 2.05, 2.75, 24, 48, sec3)
     build_object(part)
 
 
 # Mandibles --------------------------------------------------------------------
 def mandible():
     part = Part("Mandible")
-    pts = [(0.80, 2.45, 1.02), (1.35, 3.02, 1.08), (1.86, 3.75, 1.13),
-           (1.98, 4.50, 1.17), (1.70, 5.12, 1.18), (1.12, 5.50, 1.15), (0.74, 5.58, 1.13)]
+    pts = [(0.82, 2.55, 1.00), (1.15, 3.12, 1.01), (1.43, 3.60, 1.00),
+           (1.53, 4.05, 0.97), (1.49, 4.45, 0.93), (1.33, 4.75, 0.90)]
     M = 340
     C, T, N, B, L = spine_frames(pts, M, ref=(0, 0, 1))
     inner = math.pi            # -N points toward the midline (right mandible)
     teeth = [  # (s, half-width in s, height, angle offset towards dorsal, ang width)
-        (0.10, 0.050, 0.12, 0.25, 0.8),    # basal molar
-        (0.28, 0.050, 0.30, 0.15, 0.70),
-        (0.44, 0.050, 0.34, 0.12, 0.70),
-        (0.60, 0.048, 0.32, 0.10, 0.70),
-        (0.74, 0.045, 0.26, 0.08, 0.70),
-        (0.91, 0.040, 0.14, 1.10, 0.60),   # dorsal branch of the forked tip
+        (0.14, 0.070, 0.12, 0.20, 0.8),
+        (0.40, 0.075, 0.40, 0.30, 0.80),   # large dorso-inner tooth
+        (0.58, 0.028, 0.11, 0.05, 0.45),
+        (0.67, 0.026, 0.10, 0.05, 0.45),
+        (0.76, 0.024, 0.085, 0.05, 0.45),
+        (0.85, 0.022, 0.065, 0.03, 0.45),
     ]
 
     def sec(s, th):
-        a = 0.36 * (1 - s) ** 0.55 + 0.03
-        b = 0.21 * (1 - s) ** 0.50 + 0.025
+        a = 0.33 * (1 - s) ** 0.62 + 0.016
+        b = 0.17 * (1 - s) ** 0.55 + 0.014
         c, sn = np.cos(th), np.sin(th)
         # blade: thinner toward the inner cutting edge
         blade = 1 - 0.45 * np.clip(-c, 0, 1) ** 1.5
@@ -741,11 +738,11 @@ def mandible():
 # Eyes ---------------------------------------------------------------------------
 def eyes():
     part = Part("Eye")
-    t = 0.47
+    t = 0.68
     hw = float(hd_hw(t))
     y = HD_Y0 + t * (HD_Y1 - HD_Y0)
-    z = float(hd_bot(t) + 0.45 * (hd_top(t) - hd_bot(t)))
-    ellipsoid(part, "Eye", (hw - 0.06, y, z), (0.24, 0.21, 0.21),
+    z = float(hd_bot(t) + 0.42 * (hd_top(t) - hd_bot(t)))
+    ellipsoid(part, "Eye", (hw - 0.10, y, z), (0.19, 0.16, 0.16),
               axis=(0, 1, 0), K=48, M=32)
     build_object(part, mirror=True)
 
@@ -753,14 +750,14 @@ def eyes():
 # Antennae -----------------------------------------------------------------------
 def antenna():
     part = Part("Antenna")
-    a0 = np.array([1.45, 2.40, 1.02])
-    a1 = np.array([2.30, 2.62, 1.42])          # elbow
+    a0 = np.array([1.55, 2.60, 0.84])
+    a1 = np.array([2.75, 2.86, 0.88])          # elbow
     # scape (long first segment), slightly club-shaped
-    tube(part, "Chitin_Leg", [a0, (1.90, 2.55, 1.28), a1],
-         lambda s: 0.055 + 0.028 * s ** 2, K=24, tip1=0.01)
+    tube(part, "Chitin_Leg", [a0, (2.15, 2.75, 0.88), a1],
+         lambda s: 0.042 + 0.022 * s ** 2, K=24, tip1=0.01)
     ellipsoid(part, "Joint_Membrane", a1, (0.05, 0.05, 0.05), K=16, M=10)
     # funicle: 6 bead-like segments
-    fdir = np.array([0.40, 0.80, 0.25])
+    fdir = np.array([0.55, 0.60, -0.10])
     fdir = fdir / np.linalg.norm(fdir)
     p = a1.copy()
     for i in range(6):
@@ -770,15 +767,17 @@ def antenna():
              lambda s: 0.026 + 0.017 * math.sin(math.pi * min(s, 1)) ** 0.8, K=16)
         p = q
     # lamellate club: 4 plates projecting to the outer side (a comb)
-    cdir = np.array([0.45, 0.80, 0.30])
+    cdir = np.array([0.62, 0.70, -0.12])
     cdir /= np.linalg.norm(cdir)
-    tube(part, "Chitin_Leg", [p - cdir * 0.02, p + cdir * 0.12, p + cdir * 0.26],
-         lambda s: 0.045, K=16)
+    side = np.cross(cdir, [0, 0, 1])
+    side = -side / np.linalg.norm(side)
+    tube(part, "Chitin_Leg", [p - cdir * 0.02, p + cdir * 0.09, p + cdir * 0.19],
+         lambda s: 0.03, K=16)
     for i in range(4):
-        c = p + cdir * (0.05 + 0.085 * i)
-        r = 0.10 + 0.015 * (i in (1, 2))
-        ellipsoid(part, "Antenna_Club", c, (0.045, r, r * 0.92),
-                  axis=cdir, K=28, M=14)
+        c = p + cdir * (0.03 + 0.048 * i)
+        L = 0.10 + (0.025 if 0 < i < 3 else 0.0)
+        ellipsoid(part, "Antenna_Club", c + side * L * 0.6,
+                  (L, 0.062, 0.020), axis=side, up=cdir, K=24, M=14)
     build_object(part, mirror=True)
 
 
@@ -787,10 +786,10 @@ def mouthparts():
     part = Part("Mouthparts")
     # maxillary palps (4 segments) and labial palps (3 segments)
     for base, dirs, lens, r in (
-        ((0.45, 2.55, 0.80), [(0.35, 0.6, -0.35), (0.2, 0.8, -0.5), (0.1, 0.9, -0.4), (0.0, 1, -0.3)],
-         [0.14, 0.17, 0.14, 0.22], 0.042),
-        ((0.20, 2.55, 0.76), [(0.25, 0.8, -0.45), (0.15, 0.9, -0.4), (0.05, 1.0, -0.3)],
-         [0.12, 0.14, 0.19], 0.034),
+        ((0.42, 2.72, 0.70), [(0.35, 0.6, -0.25), (0.2, 0.8, -0.4), (0.1, 0.9, -0.3), (0.0, 1, -0.2)],
+         [0.10, 0.12, 0.10, 0.16], 0.030),
+        ((0.18, 2.70, 0.66), [(0.25, 0.8, -0.35), (0.15, 0.9, -0.3), (0.05, 1.0, -0.2)],
+         [0.09, 0.10, 0.14], 0.024),
     ):
         p = np.array(base)
         for d, L in zip(dirs, lens):
@@ -801,9 +800,9 @@ def mouthparts():
                  lambda s, r=r: r * (0.8 + 0.3 * math.sin(math.pi * s)), K=14)
             p = q
     # orange setal brushes of the maxillae, visible at the mandible bases
-    ellipsoid(part, "Setae_Orange", (0.55, 2.72, 0.92), (0.08, 0.05, 0.04),
+    ellipsoid(part, "Setae_Orange", (0.58, 2.84, 0.82), (0.08, 0.05, 0.04),
               axis=(0.3, 1, -0.2), K=24, M=14)
-    ellipsoid(part, "Setae_Orange", (0.30, 2.80, 0.86), (0.07, 0.04, 0.035),
+    ellipsoid(part, "Setae_Orange", (0.32, 2.90, 0.76), (0.07, 0.04, 0.035),
               axis=(0.1, 1, -0.3), K=20, M=12)
     build_object(part, mirror=True)
 
@@ -824,8 +823,6 @@ def spike(part, mat, base, direction, length, r0, bend=(0, 0, -1), bend_amt=0.15
 def leg(name, coxa, f0, knee, t1, tarsus, femur_r, tibia_r, front=False):
     part = Part(name)
     coxa, f0, knee, t1 = map(lambda v: np.array(v, float), (coxa, f0, knee, t1))
-    lift = np.array([0, 0, LIFT])
-    coxa, f0, knee = coxa + lift, f0 + lift, knee + lift
     # coxa + trochanter
     ellipsoid(part, "Chitin_Leg", coxa, (0.18, 0.15, 0.12), axis=f0 - coxa, K=32, M=18)
     ellipsoid(part, "Chitin_Leg", (coxa + f0) / 2 + np.array([0, 0, -0.02]),
@@ -835,7 +832,7 @@ def leg(name, coxa, f0, knee, t1, tarsus, femur_r, tibia_r, front=False):
     tube(part, "Chitin_Leg", [f0, fmid, knee],
          lambda s: femur_r * (0.78 + 0.32 * math.sin(math.pi * s) ** 0.6) * (1 - 0.15 * s),
          K=40, flat=0.62)
-    ellipsoid(part, "Chitin_Leg", knee, (0.11, 0.10, 0.10), K=24, M=14)
+    ellipsoid(part, "Joint_Membrane", knee, (0.075, 0.07, 0.07), K=20, M=12)
 
     # tibia: widens distally; outer edge armed with teeth (fossorial fore tibia)
     tdir = t1 - knee
@@ -881,7 +878,7 @@ def leg(name, coxa, f0, knee, t1, tarsus, femur_r, tibia_r, front=False):
         a, b = fracs[k] * total, fracs[k + 1] * total
         sel = np.linspace(a + 0.008, b, 8)
         pts = np.stack([np.interp(sel, cum, poly[:, j]) for j in range(3)], 1)
-        r0 = 0.062 if k < 4 else 0.054
+        r0 = 0.050 if k < 4 else 0.042
         tube(part, "Chitin_Tarsus", pts,
              lambda s, r0=r0: r0 * (0.65 + 0.45 * s ** 1.5 - 0.15 * (s > 0.92)),
              K=20, flat=0.85, M=24)
@@ -896,32 +893,34 @@ def leg(name, coxa, f0, knee, t1, tarsus, femur_r, tibia_r, front=False):
     lat /= np.linalg.norm(lat)
     for sgn in (-1, 1):
         p0 = tip - tdir2 * 0.01
-        p1 = tip + tdir2 * 0.10 + lat * sgn * 0.05 + np.array([0, 0, 0.01])
-        p2 = tip + tdir2 * 0.18 + lat * sgn * 0.08 + np.array([0, 0, -0.04])
-        p3 = tip + tdir2 * 0.19 + lat * sgn * 0.09 + np.array([0, 0, -0.11])
+        p1 = tip + tdir2 * 0.07 + lat * sgn * 0.035 + np.array([0, 0, 0.005])
+        p2 = tip + tdir2 * 0.12 + lat * sgn * 0.055 + np.array([0, 0, -0.035])
+        p3 = tip + tdir2 * 0.13 + lat * sgn * 0.06 + np.array([0, 0, -0.08])
         tube(part, "Chitin_Mandible", [p0, p1, p2, p3],
-             lambda s: 0.026 * (1 - s) ** 0.8 + 0.003, K=12, M=24, tip1=0.006)
+             lambda s: 0.016 * (1 - s) ** 0.8 + 0.002, K=12, M=24, tip1=0.005)
     build_object(part, mirror=True)
 
 
 def legs():
-    # Raised, wide stance: fore legs reach forward, mid legs out, hind legs back.
-    # (coxa / femur base / knee are lifted by LIFT together with the body)
+    # Attachment points read from the ventral views of the specimen:
+    # fore coxae in the hind half of the prothorax, femora straight out and the
+    # toothed tibiae running forward along the body; mid legs from under the
+    # elytral shoulders; hind femora from the abdomen, emerging at mid-elytra.
     leg("Leg_Fore",
-        coxa=(0.50, 1.00, 0.52), f0=(0.70, 1.10, 0.50), knee=(1.98, 1.80, 0.74),
-        t1=(2.48, 3.02, 0.12),
-        tarsus=[(2.48, 3.02, 0.12), (2.58, 3.34, 0.11), (2.68, 3.64, 0.07), (2.74, 3.90, 0.04)],
-        femur_r=0.23, tibia_r=0.16, front=True)
+        coxa=(0.75, 0.38, 0.55), f0=(0.95, 0.36, 0.52), knee=(1.98, 0.28, 0.58),
+        t1=(2.08, 1.85, 0.11),
+        tarsus=[(2.08, 1.85, 0.11), (2.12, 2.15, 0.10), (2.17, 2.45, 0.06), (2.20, 2.70, 0.03)],
+        femur_r=0.17, tibia_r=0.12, front=True)
     leg("Leg_Mid",
-        coxa=(0.60, -0.40, 0.56), f0=(0.80, -0.46, 0.56), knee=(2.18, -0.62, 0.84),
-        t1=(3.00, -1.32, 0.12),
-        tarsus=[(3.00, -1.32, 0.12), (3.28, -1.58, 0.11), (3.52, -1.84, 0.07), (3.68, -2.04, 0.04)],
-        femur_r=0.21, tibia_r=0.145)
+        coxa=(0.75, -0.35, 0.58), f0=(0.95, -0.40, 0.57), knee=(1.78, -0.88, 0.72),
+        t1=(2.28, -1.58, 0.11),
+        tarsus=[(2.28, -1.58, 0.11), (2.52, -1.82, 0.10), (2.76, -2.06, 0.06), (2.92, -2.26, 0.03)],
+        femur_r=0.15, tibia_r=0.105)
     leg("Leg_Hind",
-        coxa=(0.70, -1.05, 0.50), f0=(0.90, -1.15, 0.50), knee=(2.10, -2.20, 0.84),
-        t1=(2.66, -3.42, 0.12),
-        tarsus=[(2.66, -3.42, 0.12), (2.80, -3.74, 0.11), (2.92, -4.04, 0.07), (3.00, -4.30, 0.04)],
-        femur_r=0.21, tibia_r=0.145)
+        coxa=(0.55, -1.45, 0.50), f0=(0.75, -1.55, 0.50), knee=(1.74, -2.06, 0.68),
+        t1=(1.86, -3.30, 0.11),
+        tarsus=[(1.86, -3.30, 0.11), (1.91, -3.60, 0.10), (1.95, -3.90, 0.06), (1.97, -4.16, 0.03)],
+        femur_r=0.15, tibia_r=0.105)
 
 
 # --------------------------------------------------------------------------
@@ -1026,12 +1025,12 @@ def setup_scene(samples):
         cams[name] = co
         return co
 
-    c = cam("Cam_Top", (0, 0.95, 40), (0, 0.95, 0), ortho=11.6)
+    c = cam("Cam_Top", (0, 0.55, 40), (0, 0.55, 0), ortho=10.6)
     c.rotation_euler = (0, 0, 0)
-    cam("Cam_Side", (-46, 0.95, 1.5), (0, 0.95, 1.25), lens=135)
-    cam("Cam_ThreeQuarter", (-14.0, 9.5, 9.5), (0.0, 0.6, 1.0), lens=85)
-    cam("Cam_HeadCloseup", (-6.5, 10.5, 4.2), (0.0, 3.4, 1.3), lens=80)
-    cam("Cam_Low", (12, 11.5, 2.0), (0.0, 0.9, 1.1), lens=70)
+    cam("Cam_Side", (-40, 0.45, 1.2), (0, 0.45, 1.0), lens=135)
+    cam("Cam_ThreeQuarter", (-12.5, 13.5, 8.0), (0.0, 0.4, 0.9), lens=85)
+    cam("Cam_HeadCloseup", (-6.0, 9.5, 3.8), (0.0, 2.9, 1.1), lens=80)
+    cam("Cam_Low", (11, 10.5, 1.8), (0.0, 0.6, 0.9), lens=70)
     sc.camera = cams["Cam_ThreeQuarter"]
     return cams
 
