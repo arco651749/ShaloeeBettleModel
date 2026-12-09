@@ -29,6 +29,13 @@ python stag_beetle.py --render --samples 64
 
 ## 造型依據
 
+- **身體外殼（翅鞘、前胸、頭）依 Tripo 3D 模型實測**：`reference/tripo_model.glb` 用 `tools/glb_profiles.py` 從上下打光線切出每 1 mm 的半寬、頂高、底高，對齊翅鞘尾端（y = −3.40）與頭前緣（y = +3.00）後，寫成 `el_*`、`pr_*`、`hd_*` 控制點。`renders/glb_overlay.png` 是紅線（GLB 輪廓）疊在模型上的比對圖。大顎、腳、觸角、眼睛刻意不照 GLB（保留大顎、粗腳、開模姿勢、雕塑風格眼睛）。
+
+```bash
+blender -b -P tools/glb_profiles.py -- sample   # 打光線取樣
+python tools/glb_profiles.py profiles           # 印出各位置的 cm 剖面
+```
+
 - 俯視比例：依背面標本照實測（頭、前胸、翅鞘長寬比例）
 - 整體造型：對照 3D 列印鍬形蟲模型照
   - 大顎：長而厚、向內彎成 C 形，內緣 4 顆大齒＋末端分叉
