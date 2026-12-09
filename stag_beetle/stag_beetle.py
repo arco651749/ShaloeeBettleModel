@@ -1013,15 +1013,15 @@ def belly_sampler(names=("Elytra", "Mesothorax", "Pronotum", "Head", "Ventral"))
 
 
 # Mould pose: all six legs laid flat on the ground, spread in plan view so they
-# do not overlap: fore legs stretched forward under the mandibles; mid legs bent
-# in a triangle, knee out past the body edge and the tarsus back under the
-# body; hind legs out from the hip, then back along the side of the abdomen.
+# do not overlap: fore legs bent with the knee out past the pronotum, the tibia
+# running forward to the mandible and the tarsus under it; mid legs bent in a
+# triangle, knee well out past the body edge and the tarsus back under the body; hind legs out from the hip, then back along the side of the abdomen.
 MOLD = {
-    "Leg_Fore": dict(coxa=(0.75, 0.38), f0=(0.95, 0.40), knee=(1.25, 1.45), t1=(1.40, 3.12),
-                     tarsus=[(1.55, 3.55), (1.66, 3.95)], fr=0.21, tr=0.145, front=True,
+    "Leg_Fore": dict(coxa=(0.75, 0.38), f0=(0.95, 0.40), knee=(1.95, 1.15), t1=(1.42, 2.80),
+                     tarsus=[(1.55, 3.30), (1.66, 3.75)], fr=0.21, tr=0.145, front=True,
                      claws="up", reach_up=True),
-    "Leg_Mid": dict(coxa=(0.75, -0.35), f0=(0.95, -0.40), knee=(1.93, -0.58), t1=(1.38, -1.25),
-                    tarsus=[(1.14, -1.12), (0.92, -1.04)], fr=0.185, tr=0.125, front=False,
+    "Leg_Mid": dict(coxa=(0.75, -0.35), f0=(0.95, -0.40), knee=(2.30, -0.62), t1=(1.45, -1.15),
+                    tarsus=[(1.20, -1.05), (0.97, -0.98)], fr=0.185, tr=0.125, front=False,
                     claws="up", reach_up=False),
     "Leg_Hind": dict(coxa=(0.55, -1.45), f0=(0.75, -1.55), knee=(1.95, -1.70), t1=(1.62, -2.85),
                      tarsus=[(1.45, -3.12), (1.25, -3.40)], fr=0.185, tr=0.125, front=False,
