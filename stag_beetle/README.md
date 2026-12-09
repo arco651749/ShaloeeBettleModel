@@ -8,7 +8,7 @@
 |---|---|
 | `stag_beetle.py` | 生成腳本（所有形狀、材質、燈光、相機都在這裡） |
 | `stag_beetle.blend` | 生成好的 Blender 場景（Blender 5.x） |
-| `renders/*.png` | 預覽渲染：俯視、側視、3/4 視角、頭部特寫、低角度 |
+| `renders/*.png` | 預覽渲染：俯視、側視、3/4 視角、頭部特寫、低角度、腹面（bottom） |
 
 ## 重新生成
 
@@ -21,6 +21,8 @@ blender --background --python stag_beetle.py -- --render
 ```bash
 python stag_beetle.py --render --samples 64
 ```
+
+腳的姿勢由 `stag_beetle.py` 開頭的 `LEG_POSE` 決定：`"tucked"`（預設，六隻腳收在身體下方、不超出身體外框，方便開模）或 `"standing"`（站立）。腳的粗細：`LEG_THICK`、`TARSUS_THICK`、`CLAW_SCALE`。
 
 選項：`--render` 輸出預覽圖、`--samples N` Cycles 取樣數、`--percent P` 解析度百分比、`--only Cam_Top,Cam_Side` 只渲染指定相機。
 

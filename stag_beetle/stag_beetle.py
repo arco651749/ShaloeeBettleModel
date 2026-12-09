@@ -250,7 +250,8 @@ def ellipsoid(part, mat, center, radii, axis=(0, 0, 1), up=(0, 0, 1), K=32, M=20
 
 
 MATERIALS = {}
-LIFT = 0.40          # body raised on the legs (cm)
+LEG_POSE = "tucked"  # "tucked": legs folded under the body (for moulding); "standing"
+LIFT = 0.40 if LEG_POSE == "standing" else -0.07   # body height: tucked legs rest on Z = 0 (cm)
 COLLECTION = None
 ROOT = None
 
@@ -857,19 +858,25 @@ TARSUS_THICK = 2.0   # extra scale for the tarsi and claws on top of LEG_THICK
 CLAW_SCALE = 1.8     # extra size of the tarsal claws
 
 
-def leg(name, coxa, f0, knee, t1, tarsus, femur_r, tibia_r, front=False):
+def leg(name, coxa, f0, knee, t1, tarsus, femur_r, tibia_r, front=False,
+        fmid=None, tmid=None, lifted=False, tucked=False):
+    """One leg (built for +X and mirrored). Standing pose: coxa/f0/knee are body
+    coordinates and get LIFT added, t1 and tarsus are world coordinates.
+    lifted=True: every point is already in world coordinates. tucked=True: the
+    claws hook up into the belly instead of down to the ground."""
     part = Part(name)
     S = LEG_THICK
     femur_r, tibia_r = femur_r * S, tibia_r * S
     coxa, f0, knee, t1 = map(lambda v: np.array(v, float), (coxa, f0, knee, t1))
     lift = np.array([0, 0, LIFT])
-    coxa, f0, knee = coxa + lift, f0 + lift, knee + lift
+    if not lifted:
+        coxa, f0, knee = coxa + lift, f0 + lift, knee + lift
     # coxa + trochanter
     ellipsoid(part, "Chitin_Leg", coxa, (0.18 * S, 0.15 * S, 0.12 * S), axis=f0 - coxa, K=32, M=18)
     ellipsoid(part, "Chitin_Leg", (coxa + f0) / 2 + np.array([0, 0, -0.02]),
               (0.13 * S, 0.085 * S, 0.075 * S), axis=f0 - coxa, K=24, M=14)
     # femur: flattened, bowed upward
-    fmid = (f0 + knee) / 2 + np.array([0, 0, 0.08])
+    fmid = (f0 + knee) / 2 + np.array([0, 0, 0.08]) if fmid is None else np.array(fmid, float)
     tube(part, "Chitin_Leg", [f0, fmid, knee],
          lambda s: femur_r * (0.78 + 0.32 * math.sin(math.pi * s) ** 0.6) * (1 - 0.15 * s),
          K=40, flat=0.62)
@@ -889,7 +896,7 @@ def leg(name, coxa, f0, knee, t1, tarsus, femur_r, tibia_r, front=False):
         bumps.append((0.985, 0.07 * S, 0.08 * S, oa - 0.6, 0.6))
     else:
         bumps = [(0.5, 0.05 * S, 0.04 * S, oa, 0.5), (0.72, 0.05 * S, 0.045 * S, oa, 0.5)]
-    tmid = (knee + t1) / 2 + np.cross(tdir, [0, 0, 1]) * 0.0 + np.array([0, 0, 0.04])
+    tmid = (knee + t1) / 2 + np.array([0, 0, 0.04]) if tmid is None else np.array(tmid, float)
     tube(part, "Chitin_Leg", [knee, tmid, t1],
          lambda s: tibia_r * (0.62 + 0.48 * s ** 1.2), K=40, flat=0.8, bumps=bumps)
     # fringe of small spines along the tibia's outer/lower edge
@@ -911,7 +918,7 @@ def leg(name, coxa, f0, knee, t1, tarsus, femur_r, tibia_r, front=False):
 
     # tarsus: 5 segments, last one long, ending in a pair of claws
     ST = S * TARSUS_THICK
-    up = np.array([0, 0, 0.045 * (ST - 1)])
+    up = np.array([0, 0, 0.0 if tucked else 0.045 * (ST - 1)])
     poly, _ = resample(catmull_rom([t1] + [np.array(p, float) + up for p in tarsus[1:]]), 400)
     seglen = np.linalg.norm(np.diff(poly, axis=0), axis=1)
     cum = np.concatenate([[0], np.cumsum(seglen)])
@@ -936,12 +943,17 @@ def leg(name, coxa, f0, knee, t1, tarsus, femur_r, tibia_r, front=False):
     lat /= np.linalg.norm(lat)
     for sgn in (-1, 1):
         p0 = tip - tdir2 * 0.01
-        p1 = tip + (tdir2 * 0.07 + lat * sgn * 0.035 + np.array([0, 0, 0.005])) * ST * CLAW_SCALE
-        p2 = tip + (tdir2 * 0.12 + lat * sgn * 0.055 + np.array([0, 0, -0.035])) * ST * CLAW_SCALE
-        p3 = tip + (tdir2 * 0.13 + lat * sgn * 0.06 + np.array([0, 0, -0.08])) * ST * CLAW_SCALE
+        if tucked:   # claws close together, hooking up into the belly
+            p1 = tip + (tdir2 * 0.07 + lat * sgn * 0.014 + np.array([0, 0, 0.005])) * ST * CLAW_SCALE
+            p2 = tip + (tdir2 * 0.12 + lat * sgn * 0.022 + np.array([0, 0, 0.025])) * ST * CLAW_SCALE
+            p3 = tip + (tdir2 * 0.13 + lat * sgn * 0.024 + np.array([0, 0, 0.06])) * ST * CLAW_SCALE
+        else:
+            p1 = tip + (tdir2 * 0.07 + lat * sgn * 0.035 + np.array([0, 0, 0.005])) * ST * CLAW_SCALE
+            p2 = tip + (tdir2 * 0.12 + lat * sgn * 0.055 + np.array([0, 0, -0.035])) * ST * CLAW_SCALE
+            p3 = tip + (tdir2 * 0.13 + lat * sgn * 0.06 + np.array([0, 0, -0.08])) * ST * CLAW_SCALE
         # bend the hook less if it would go through the ground (tip just touches it)
         drop = tip[2] - p3[2]
-        if drop > tip[2] - 0.01:
+        if not tucked and drop > tip[2] - 0.01:
             k = (tip[2] - 0.01) / drop
             for q in (p1, p2, p3):
                 q[2] = tip[2] + (q[2] - tip[2]) * k
@@ -951,6 +963,88 @@ def leg(name, coxa, f0, knee, t1, tarsus, femur_r, tibia_r, front=False):
 
 
 def legs():
+    if LEG_POSE == "tucked":
+        legs_tucked()
+    else:
+        legs_standing()
+
+
+def belly_sampler():
+    """Height of the body's underside (body coordinates, i.e. without LIFT),
+    found by casting rays upward at the body meshes."""
+    from mathutils.bvhtree import BVHTree
+    from mathutils import Vector
+    dg = bpy.context.evaluated_depsgraph_get()
+    trees = [BVHTree.FromObject(o, dg) for o in COLLECTION.objects
+             if o.type == "MESH" and o.name in ("Elytra", "Mesothorax", "Pronotum", "Head", "Ventral")]
+
+    def at(x, y):
+        best = None
+        for t in trees:
+            hit = t.ray_cast(Vector((x, y, -2.0)), Vector((0, 0, 1)), 10)
+            if hit[0] is not None and (best is None or hit[0].z < best):
+                best = hit[0].z
+        return best
+
+    def belly(x, y, r=0.0):
+        # highest underside within radius r: the leg is sunk into the body
+        # everywhere around the point, so no gap (undercut) opens above it
+        zs = [at(x + dx * r, y + dy * r) for dx, dy in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1))]
+        zs = [z for z in zs if z is not None]
+        return max(zs) if zs else 0.5
+    return belly
+
+
+# Tucked pose, laid out in plan view so that every leg stays inside the body
+# outline (left/right halves never touch): fore legs folded forward along the
+# underside of the head with the tarsi turned back; mid and hind legs folded
+# like closed pocket knives, the tibia tucked under its own femur and the tarsus
+# running forward along the belly.
+TUCKED = {
+    "Leg_Fore": dict(coxa=(0.75, 0.38), f0=(0.95, 0.40), knee=(1.28, 1.40), t1=(1.02, 2.85),
+                     tarsus=[(0.80, 2.58), (0.70, 2.08)], fr=0.21, tr=0.145, front=True,
+                     stacked=False),
+    "Leg_Mid": dict(coxa=(0.75, -0.35), f0=(0.95, -0.40), knee=(1.12, -1.38), t1=(1.00, -0.50),
+                    tarsus=[(1.15, -0.12), (1.22, 0.30)], fr=0.185, tr=0.125, front=False,
+                    stacked=True),
+    "Leg_Hind": dict(coxa=(0.55, -1.45), f0=(0.75, -1.55), knee=(0.75, -2.68), t1=(0.62, -1.47),
+                     tarsus=[(0.48, -1.05), (0.42, -0.62)], fr=0.185, tr=0.125, front=False,
+                     stacked=True),
+}
+
+
+def legs_tucked():
+    belly = belly_sampler()
+    S, ST = LEG_THICK, LEG_THICK * TARSUS_THICK
+    lift = np.array([0, 0, LIFT])
+    for name, L in TUCKED.items():
+        fr, tr = L["fr"] * S, L["tr"] * S
+        vr_f = lambda s: fr * (0.78 + 0.32 * math.sin(math.pi * s) ** 0.6) * (1 - 0.15 * s) * 0.62
+        vr_t = lambda s: tr * (0.62 + 0.48 * s ** 1.2) * 0.8
+        f0, knee, t1 = (np.array(L[k], float) for k in ("f0", "knee", "t1"))
+        fm = (f0 + knee) / 2
+        P = lambda xy, z: np.array([xy[0], xy[1], z]) + lift
+        # femur centre line a little below the underside: upper half sunk in
+        zf = [belly(*f0, 0.3) - 0.35 * vr_f(0), belly(*fm, 0.35) - 0.35 * vr_f(0.5),
+              belly(*knee, 0.25) - 0.35 * vr_f(1)]
+        tm = (knee + t1) / 2
+        if L["stacked"]:
+            # tibia pressed against the underside of its femur
+            def under_femur(xy):
+                u = np.clip(np.dot(xy - f0, knee - f0) / np.dot(knee - f0, knee - f0), 0, 1)
+                z = np.interp(u, [0, 0.5, 1], zf)
+                return z - 0.8 * vr_f(u)
+            zt = [zf[2], under_femur(tm), under_femur(t1)]
+        else:
+            zt = [zf[2], belly(*tm, 0.3) - 0.35 * vr_t(0.5), belly(*t1, 0.25) - 0.35 * vr_t(1)]
+        tar = [P(t1, zt[2])] + [P(q, belly(*q, 0.15) - 0.45 * 0.05 * ST * 0.85) for q in L["tarsus"]]
+        coxa = np.array(L["coxa"], float)
+        leg(name, coxa=P(coxa, belly(*coxa) - 0.05), f0=P(f0, zf[0]), knee=P(knee, zf[2]),
+            t1=tar[0], tarsus=tar, femur_r=L["fr"], tibia_r=L["tr"], front=L["front"],
+            fmid=P(fm, zf[1]), tmid=P(tm, zt[1]), lifted=True, tucked=True)
+
+
+def legs_standing():
     # Attachment points read from the ventral views of the specimen:
     # fore coxae in the hind half of the prothorax, femora straight out and the
     # toothed tibiae running forward along the body; mid legs from under the
@@ -1055,6 +1149,10 @@ def setup_scene(samples):
     area("Rim", (2, 12, 7), (0, 0, 1.0), 3, 1800)
     area("Softbox", (0, -1, 14), (0, -1, 0), 4, 900)
     no_gloss(area("Backdrop_Wash", (0, -8, 18), (0, 6, 0), 20, 9000))
+    # lights for the underside view only (switched on in render_all)
+    for nm, loc in (("Under_Key", (-5, -3, -10)), ("Under_Fill", (6, 6, -8))):
+        lo = area(nm, loc, (0, 0, 0.6), 6, 2600 if nm == "Under_Key" else 900)
+        lo.hide_render = True
 
     cams = {}
 
@@ -1080,6 +1178,9 @@ def setup_scene(samples):
     cam("Cam_ThreeQuarter", (-14.0, 16.0, 9.0), (0.0, 1.0, 0.9), lens=85)
     cam("Cam_HeadCloseup", (-7.0, 11.5, 4.6), (0.0, 3.6, 1.2), lens=80)
     cam("Cam_Low", (12, 12.5, 2.0), (0.0, 1.2, 0.9), lens=70)
+    # straight up from below (backdrop hidden): shows the legs folded under the body
+    c = cam("Cam_Bottom", (0, 1.15, -40), (0, 1.15, 0), ortho=11.4)
+    c.rotation_euler = (math.pi, 0, math.pi)   # head up (mirror image, seen from below)
     # orthographic right view matching reference/tripo_side.png (for overlays)
     c = cam("Cam_SideRef", (40, 4.96 - (693 - 350.5) * 0.01404,
                             0.43 + LIFT + (195 - 161.5) * 0.01404), (0, 0, 0), ortho=701 * 0.01404)
@@ -1159,10 +1260,14 @@ def render_all(cams, percent=100, only=None):
     shots = [("Cam_Top", 1000, 1300), ("Cam_Side", 1600, 800),
              ("Cam_ThreeQuarter", 1600, 1000), ("Cam_HeadCloseup", 1600, 1000),
              ("Cam_Low", 1600, 900), ("Cam_SideRef", 1402, 646),
-             ("Cam_RefOblique", 1418, 842)]
+             ("Cam_RefOblique", 1418, 842), ("Cam_Bottom", 1000, 1300)]
     for name, w, h in shots:
         if only and name not in only:
             continue
+        below = name == "Cam_Bottom"
+        sc.objects["Backdrop"].hide_render = below
+        for nm in ("Under_Key", "Under_Fill"):
+            sc.objects[nm].hide_render = not below
         sc.camera = cams[name]
         sc.render.resolution_x = w
         sc.render.resolution_y = h
