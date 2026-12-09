@@ -250,8 +250,17 @@ def ellipsoid(part, mat, center, radii, axis=(0, 0, 1), up=(0, 0, 1), K=32, M=20
 
 
 MATERIALS = {}
-LEG_POSE = "tucked"  # "tucked": legs folded under the body (for moulding); "standing"
-LIFT = 0.40 if LEG_POSE == "standing" else -0.07   # body height: tucked legs rest on Z = 0 (cm)
+# Leg pose: "standing", or "tucked" (legs folded under the body, for moulding).
+# Each pose is saved to its own file; see POSE_FILES and main().
+POSE_LIFT = {"standing": 0.40, "tucked": -0.07}   # body height: feet / folded legs on Z = 0 (cm)
+POSE_FILES = {"standing": "stag_beetle.blend", "tucked": "stag_beetle_tucked.blend"}
+LEG_POSE = "tucked"
+LIFT = POSE_LIFT[LEG_POSE]
+
+
+def set_pose(pose):
+    global LEG_POSE, LIFT
+    LEG_POSE, LIFT = pose, POSE_LIFT[pose]
 COLLECTION = None
 ROOT = None
 
@@ -1288,6 +1297,20 @@ def main():
     percent = int(argv[argv.index("--percent") + 1]) if "--percent" in argv else 100
     only = argv[argv.index("--only") + 1].split(",") if "--only" in argv else None
 
+    # --pose standing|tucked builds one file; default: both, rendering the tucked one
+    poses = [argv[argv.index("--pose") + 1]] if "--pose" in argv else ["standing", "tucked"]
+    for pose in poses:
+        set_pose(pose)
+        cams = build(samples)
+        path = os.path.join(HERE, POSE_FILES[pose])
+        bpy.ops.wm.save_as_mainfile(filepath=path, compress=True)
+        print("saved", path)
+    if do_render:
+        render_all(cams, percent, only)
+
+
+def build(samples):
+    global COLLECTION, ROOT
     bpy.ops.wm.read_factory_settings(use_empty=True)
     make_materials()
     COLLECTION = bpy.data.collections.new("StagBeetle")
@@ -1308,12 +1331,7 @@ def main():
     legs()
 
     add_references()
-    cams = setup_scene(samples)
-    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, "stag_beetle.blend"),
-                                compress=True)
-    print("saved", os.path.join(HERE, "stag_beetle.blend"))
-    if do_render:
-        render_all(cams, percent, only)
+    return setup_scene(samples)
 
 
 if __name__ == "__main__":
