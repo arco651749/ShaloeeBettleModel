@@ -790,14 +790,18 @@ def eyes():
 
 
 # Antennae -----------------------------------------------------------------------
+ANTENNA_THICK = 2.0   # cross-section scale of the antennae (club scaled with it)
+
+
 def antenna():
     part = Part("Antenna")
+    A = ANTENNA_THICK
     a0 = np.array([1.45, 2.76, 0.84])
     a1 = np.array([2.65, 3.03, 0.84])          # elbow
     # scape (long first segment), slightly club-shaped
     tube(part, "Chitin_Leg", [a0, (2.05, 2.96, 0.88), a1],
-         lambda s: 0.042 + 0.022 * s ** 2, K=24, tip1=0.01)
-    ellipsoid(part, "Joint_Membrane", a1, (0.05, 0.05, 0.05), K=16, M=10)
+         lambda s: (0.042 + 0.022 * s ** 2) * A, K=24, tip1=0.01 * A)
+    ellipsoid(part, "Joint_Membrane", a1, (0.05 * A, 0.05 * A, 0.05 * A), K=16, M=10)
     # funicle: 6 bead-like segments
     fdir = np.array([0.55, 0.60, -0.10])
     fdir = fdir / np.linalg.norm(fdir)
@@ -806,20 +810,20 @@ def antenna():
         seg = 0.085
         q = p + fdir * seg
         tube(part, "Chitin_Leg", [p, (p + q) / 2, q],
-             lambda s: 0.026 + 0.017 * math.sin(math.pi * min(s, 1)) ** 0.8, K=16)
+             lambda s: (0.026 + 0.017 * math.sin(math.pi * min(s, 1)) ** 0.8) * A, K=16)
         p = q
     # lamellate club: 4 plates projecting to the outer side (a comb)
     cdir = np.array([0.62, 0.70, -0.12])
     cdir /= np.linalg.norm(cdir)
     side = np.cross(cdir, [0, 0, 1])
     side = -side / np.linalg.norm(side)
-    tube(part, "Chitin_Leg", [p - cdir * 0.02, p + cdir * 0.09, p + cdir * 0.19],
-         lambda s: 0.03, K=16)
+    tube(part, "Chitin_Leg", [p - cdir * 0.02 * A, p + cdir * 0.09 * A, p + cdir * 0.19 * A],
+         lambda s: 0.03 * A, K=16)
     for i in range(4):
-        c = p + cdir * (0.03 + 0.048 * i)
-        L = 0.10 + (0.025 if 0 < i < 3 else 0.0)
+        c = p + cdir * (0.03 + 0.048 * i) * A
+        L = (0.10 + (0.025 if 0 < i < 3 else 0.0)) * A
         ellipsoid(part, "Antenna_Club", c + side * L * 0.6,
-                  (L, 0.062, 0.020), axis=side, up=cdir, K=24, M=14)
+                  (L, 0.062 * A, 0.020 * A), axis=side, up=cdir, K=24, M=14)
     build_object(part, mirror=True)
 
 
