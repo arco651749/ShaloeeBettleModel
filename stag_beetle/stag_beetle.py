@@ -667,7 +667,8 @@ def pronotum():
 
 # Head -------------------------------------------------------------------------
 HD_Y0, HD_Y1 = 1.34, 3.00
-SEAM_DEPTH, SEAM_WIDTH = 0.06, 0.020   # head/pronotum panel line (cm)
+SEAM_DEPTH, SEAM_WIDTH = 0.06, 0.020
+EYE_T, EYE_SIZE = 0.68, (0.30, 0.27, 0.27)   # eye position along the head, semi-axes (cm)   # head/pronotum panel line (cm)
 hd_hw = profile([(0.0, 1.68), (0.17, 1.68), (0.28, 1.60), (0.38, 1.56), (0.48, 1.55),
                  (0.58, 1.62), (0.69, 1.62), (0.8, 1.59), (0.9, 1.56), (1.0, 1.47)],
                 sigma=0.02)
@@ -693,13 +694,16 @@ def head():
         z = zc + np.where(upper, s1 * 0.65 * H * g, s2 * 0.35 * H * g)
         rel = x / np.maximum(hw, 1e-4)
         arel = np.abs(rel)
-        # concave frons, raised anterior margin, ridges running to the canthus
-        frons = -0.09 * gauss(x, 0.7) * smoothstep(0.55, 0.75, t) * (1 - smoothstep(0.85, 0.97, t))
+        # smooth, sculptural top: only a faint frontal hollow and anterior lip
+        frons = -0.03 * gauss(x, 0.7) * smoothstep(0.55, 0.75, t) * (1 - smoothstep(0.85, 0.97, t))
         lip = 0.03 * gauss(t - 0.92, 0.03) * gauss(x, 1.0)
-        ridge = 0.035 * gauss(arel - 0.8, 0.07) * gauss(t - 0.8, 0.10)
-        # transverse occipital crest
-        crest = 0.03 * gauss(t - 0.5, 0.08) * gauss(x, 1.1)
-        z = z + np.where(upper, frons + lip + ridge + crest, 0)
+        z = z + np.where(upper, frons + lip, 0)
+        # eye socket on the side of the head under an overhanging brow (canthus)
+        zE = bot + 0.42 * H                                # eye centre height (see eyes())
+        side = smoothstep(0.80, 0.97, arel)
+        socket = -0.10 * gauss(t - EYE_T, 0.10) * gauss(z - zE, 0.24) * side
+        brow = 0.11 * gauss(t - EYE_T - 0.02, 0.12) * gauss(z - zE - 0.36, 0.09) * side
+        x = x + np.sign(x) * (socket + brow)
         # panel line (V-groove) along the curved front edge of the pronotum,
         # all the way round the head
         y_abs = HD_Y0 + t * (HD_Y1 - HD_Y0)
@@ -780,11 +784,11 @@ def mandible():
 # Eyes ---------------------------------------------------------------------------
 def eyes():
     part = Part("Eye")
-    t = 0.68
+    t = EYE_T
     hw = float(hd_hw(t))
     y = HD_Y0 + t * (HD_Y1 - HD_Y0)
     z = float(hd_bot(t) + 0.42 * (hd_top(t) - hd_bot(t)))
-    ellipsoid(part, "Eye", (hw - 0.10, y, z), (0.19, 0.16, 0.16),
+    ellipsoid(part, "Eye", (hw - 0.20, y, z), EYE_SIZE,
               axis=(0, 1, 0), K=48, M=32)
     build_object(part, mirror=True)
 
