@@ -854,6 +854,7 @@ def spike(part, mat, base, direction, length, r0, bend=(0, 0, -1), bend_amt=0.15
 
 LEG_THICK = 2.0   # cross-section scale of all legs (joint positions unchanged)
 TARSUS_THICK = 2.0   # extra scale for the tarsi and claws on top of LEG_THICK
+CLAW_SCALE = 1.8     # extra size of the tarsal claws
 
 
 def leg(name, coxa, f0, knee, t1, tarsus, femur_r, tibia_r, front=False):
@@ -935,11 +936,17 @@ def leg(name, coxa, f0, knee, t1, tarsus, femur_r, tibia_r, front=False):
     lat /= np.linalg.norm(lat)
     for sgn in (-1, 1):
         p0 = tip - tdir2 * 0.01
-        p1 = tip + (tdir2 * 0.07 + lat * sgn * 0.035 + np.array([0, 0, 0.005])) * ST
-        p2 = tip + (tdir2 * 0.12 + lat * sgn * 0.055 + np.array([0, 0, -0.035])) * ST
-        p3 = tip + (tdir2 * 0.13 + lat * sgn * 0.06 + np.array([0, 0, -0.08])) * ST
+        p1 = tip + (tdir2 * 0.07 + lat * sgn * 0.035 + np.array([0, 0, 0.005])) * ST * CLAW_SCALE
+        p2 = tip + (tdir2 * 0.12 + lat * sgn * 0.055 + np.array([0, 0, -0.035])) * ST * CLAW_SCALE
+        p3 = tip + (tdir2 * 0.13 + lat * sgn * 0.06 + np.array([0, 0, -0.08])) * ST * CLAW_SCALE
+        # bend the hook less if it would go through the ground (tip just touches it)
+        drop = tip[2] - p3[2]
+        if drop > tip[2] - 0.01:
+            k = (tip[2] - 0.01) / drop
+            for q in (p1, p2, p3):
+                q[2] = tip[2] + (q[2] - tip[2]) * k
         tube(part, "Chitin_Mandible", [p0, p1, p2, p3],
-             lambda s: (0.016 * (1 - s) ** 0.8 + 0.002) * ST, K=12, M=24, tip1=0.005)
+             lambda s: (0.016 * (1 - s) ** 0.8 + 0.002) * ST * CLAW_SCALE, K=12, M=24, tip1=0.005)
     build_object(part, mirror=True)
 
 
