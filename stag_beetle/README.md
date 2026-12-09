@@ -8,7 +8,7 @@
 |---|---|
 | `stag_beetle.py` | 生成腳本（所有形狀、材質、燈光、相機都在這裡） |
 | `stag_beetle.blend` | 生成好的 Blender 場景（Blender 5.x），站立姿勢 |
-| `stag_beetle_tucked.blend` | 同一隻鍬形蟲，六隻腳收在身體下方（方便開模） |
+| `stag_beetle_mold.blend` | 開模版：同一隻鍬形蟲，六隻腳平貼地面展開（方便開模） |
 | `renders/*.png` | 預覽渲染：俯視、側視、3/4 視角、頭部特寫、低角度、腹面（bottom） |
 
 ## 重新生成
@@ -23,7 +23,7 @@ blender --background --python stag_beetle.py -- --render
 python stag_beetle.py --render --samples 64
 ```
 
-每次執行都會產生兩個檔：站立姿勢 `stag_beetle.blend`，以及收腳姿勢 `stag_beetle_tucked.blend`（六隻腳收在身體下方、不超出身體外框，方便開模）。加 `--pose standing` 或 `--pose tucked` 只產生其中一個；`--render` 渲染的是最後產生的那個（預設為收腳姿勢）。腳的粗細：`LEG_THICK`、`TARSUS_THICK`、`CLAW_SCALE`。
+每次執行都會產生兩個檔：站立姿勢 `stag_beetle.blend`，以及開模版 `stag_beetle_mold.blend`：六隻腳平貼在地面上——前腳沿著大顎下方往前伸、中腳呈三角形向外彎出再彎回身體下方、後腳從腿根往外再沿著身體側邊往後。加 `--pose standing` 或 `--pose mold` 只產生其中一個；`--render` 渲染的是最後產生的那個（預設為開模版）。腳的粗細：`LEG_THICK`、`TARSUS_THICK`、`CLAW_SCALE`。
 
 選項：`--render` 輸出預覽圖、`--samples N` Cycles 取樣數、`--percent P` 解析度百分比、`--only Cam_Top,Cam_Side` 只渲染指定相機。
 

@@ -250,11 +250,11 @@ def ellipsoid(part, mat, center, radii, axis=(0, 0, 1), up=(0, 0, 1), K=32, M=20
 
 
 MATERIALS = {}
-# Leg pose: "standing", or "tucked" (legs folded under the body, for moulding).
-# Each pose is saved to its own file; see POSE_FILES and main().
-POSE_LIFT = {"standing": 0.40, "tucked": -0.07}   # body height: feet / folded legs on Z = 0 (cm)
-POSE_FILES = {"standing": "stag_beetle.blend", "tucked": "stag_beetle_tucked.blend"}
-LEG_POSE = "tucked"
+# Leg pose: "standing", or "mold" (all six legs laid flat on the ground, for
+# making a mould). Each pose is saved to its own file; see POSE_FILES and main().
+POSE_LIFT = {"standing": 0.40, "mold": -0.07}   # body height: feet / flat legs on Z = 0 (cm)
+POSE_FILES = {"standing": "stag_beetle.blend", "mold": "stag_beetle_mold.blend"}
+LEG_POSE = "mold"
 LIFT = POSE_LIFT[LEG_POSE]
 
 
@@ -868,11 +868,12 @@ CLAW_SCALE = 1.8     # extra size of the tarsal claws
 
 
 def leg(name, coxa, f0, knee, t1, tarsus, femur_r, tibia_r, front=False,
-        fmid=None, tmid=None, lifted=False, tucked=False):
+        fmid=None, tmid=None, lifted=False, claws="ground"):
     """One leg (built for +X and mirrored). Standing pose: coxa/f0/knee are body
     coordinates and get LIFT added, t1 and tarsus are world coordinates.
-    lifted=True: every point is already in world coordinates. tucked=True: the
-    claws hook up into the belly instead of down to the ground."""
+    lifted=True: every point is already in world coordinates. claws: "ground"
+    (hook down to the ground), "up" (hook up into the body above) or "flat"
+    (lie on the ground, curving toward the midline)."""
     part = Part(name)
     S = LEG_THICK
     femur_r, tibia_r = femur_r * S, tibia_r * S
@@ -927,7 +928,7 @@ def leg(name, coxa, f0, knee, t1, tarsus, femur_r, tibia_r, front=False,
 
     # tarsus: 5 segments, last one long, ending in a pair of claws
     ST = S * TARSUS_THICK
-    up = np.array([0, 0, 0.0 if tucked else 0.045 * (ST - 1)])
+    up = np.array([0, 0, 0.045 * (ST - 1) if claws == "ground" else 0.0])
     poly, _ = resample(catmull_rom([t1] + [np.array(p, float) + up for p in tarsus[1:]]), 400)
     seglen = np.linalg.norm(np.diff(poly, axis=0), axis=1)
     cum = np.concatenate([[0], np.cumsum(seglen)])
@@ -952,17 +953,24 @@ def leg(name, coxa, f0, knee, t1, tarsus, femur_r, tibia_r, front=False,
     lat /= np.linalg.norm(lat)
     for sgn in (-1, 1):
         p0 = tip - tdir2 * 0.01
-        if tucked:   # claws close together, hooking up into the belly
-            p1 = tip + (tdir2 * 0.07 + lat * sgn * 0.014 + np.array([0, 0, 0.005])) * ST * CLAW_SCALE
-            p2 = tip + (tdir2 * 0.12 + lat * sgn * 0.022 + np.array([0, 0, 0.025])) * ST * CLAW_SCALE
-            p3 = tip + (tdir2 * 0.13 + lat * sgn * 0.024 + np.array([0, 0, 0.06])) * ST * CLAW_SCALE
+        k = ST * CLAW_SCALE
+        if claws == "up":     # close together, hooking up into the body
+            p1 = tip + (tdir2 * 0.07 + lat * sgn * 0.014 + np.array([0, 0, 0.005])) * k
+            p2 = tip + (tdir2 * 0.12 + lat * sgn * 0.022 + np.array([0, 0, 0.025])) * k
+            p3 = tip + (tdir2 * 0.13 + lat * sgn * 0.024 + np.array([0, 0, 0.06])) * k
+        elif claws == "flat":  # on the ground, hooking round toward the midline
+            inward = -lat if np.dot(lat, [tip[0], 0, 0]) > 0 else lat
+            fl = np.array([0, 0, -0.004])
+            p1 = tip + (tdir2 * 0.06 + lat * sgn * 0.012 + fl) * k
+            p2 = tip + (tdir2 * 0.09 + inward * 0.03 + lat * sgn * 0.016 + fl) * k
+            p3 = tip + (tdir2 * 0.09 + inward * 0.07 + lat * sgn * 0.018 + fl) * k
         else:
             p1 = tip + (tdir2 * 0.07 + lat * sgn * 0.035 + np.array([0, 0, 0.005])) * ST * CLAW_SCALE
             p2 = tip + (tdir2 * 0.12 + lat * sgn * 0.055 + np.array([0, 0, -0.035])) * ST * CLAW_SCALE
             p3 = tip + (tdir2 * 0.13 + lat * sgn * 0.06 + np.array([0, 0, -0.08])) * ST * CLAW_SCALE
         # bend the hook less if it would go through the ground (tip just touches it)
         drop = tip[2] - p3[2]
-        if not tucked and drop > tip[2] - 0.01:
+        if claws == "ground" and drop > tip[2] - 0.01:
             k = (tip[2] - 0.01) / drop
             for q in (p1, p2, p3):
                 q[2] = tip[2] + (q[2] - tip[2]) * k
@@ -972,20 +980,20 @@ def leg(name, coxa, f0, knee, t1, tarsus, femur_r, tibia_r, front=False,
 
 
 def legs():
-    if LEG_POSE == "tucked":
-        legs_tucked()
+    if LEG_POSE == "mold":
+        legs_mold()
     else:
         legs_standing()
 
 
-def belly_sampler():
+def belly_sampler(names=("Elytra", "Mesothorax", "Pronotum", "Head", "Ventral")):
     """Height of the body's underside (body coordinates, i.e. without LIFT),
     found by casting rays upward at the body meshes."""
     from mathutils.bvhtree import BVHTree
     from mathutils import Vector
     dg = bpy.context.evaluated_depsgraph_get()
     trees = [BVHTree.FromObject(o, dg) for o in COLLECTION.objects
-             if o.type == "MESH" and o.name in ("Elytra", "Mesothorax", "Pronotum", "Head", "Ventral")]
+             if o.type == "MESH" and o.name in names]
 
     def at(x, y):
         best = None
@@ -1000,57 +1008,55 @@ def belly_sampler():
         # everywhere around the point, so no gap (undercut) opens above it
         zs = [at(x + dx * r, y + dy * r) for dx, dy in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1))]
         zs = [z for z in zs if z is not None]
-        return max(zs) if zs else 0.5
+        return max(zs) if zs else None
     return belly
 
 
-# Tucked pose, laid out in plan view so that every leg stays inside the body
-# outline (left/right halves never touch): fore legs folded forward along the
-# underside of the head with the tarsi turned back; mid and hind legs folded
-# like closed pocket knives, the tibia tucked under its own femur and the tarsus
-# running forward along the belly.
-TUCKED = {
-    "Leg_Fore": dict(coxa=(0.75, 0.38), f0=(0.95, 0.40), knee=(1.28, 1.40), t1=(1.02, 2.85),
-                     tarsus=[(0.80, 2.58), (0.70, 2.08)], fr=0.21, tr=0.145, front=True,
-                     stacked=False),
-    "Leg_Mid": dict(coxa=(0.75, -0.35), f0=(0.95, -0.40), knee=(1.12, -1.38), t1=(1.00, -0.50),
-                    tarsus=[(1.15, -0.12), (1.22, 0.30)], fr=0.185, tr=0.125, front=False,
-                    stacked=True),
-    "Leg_Hind": dict(coxa=(0.55, -1.45), f0=(0.75, -1.55), knee=(0.75, -2.68), t1=(0.62, -1.47),
-                     tarsus=[(0.48, -1.05), (0.42, -0.62)], fr=0.185, tr=0.125, front=False,
-                     stacked=True),
+# Mould pose: all six legs laid flat on the ground, spread in plan view so they
+# do not overlap: fore legs stretched forward under the mandibles; mid legs bent
+# in a triangle, knee out past the body edge and the tarsus back under the
+# body; hind legs out from the hip, then back along the side of the abdomen.
+MOLD = {
+    "Leg_Fore": dict(coxa=(0.75, 0.38), f0=(0.95, 0.40), knee=(1.25, 1.45), t1=(1.40, 3.12),
+                     tarsus=[(1.55, 3.55), (1.66, 3.95)], fr=0.21, tr=0.145, front=True,
+                     claws="up", reach_up=True),
+    "Leg_Mid": dict(coxa=(0.75, -0.35), f0=(0.95, -0.40), knee=(1.93, -0.58), t1=(1.38, -1.25),
+                    tarsus=[(1.14, -1.12), (0.92, -1.04)], fr=0.185, tr=0.125, front=False,
+                    claws="up", reach_up=False),
+    "Leg_Hind": dict(coxa=(0.55, -1.45), f0=(0.75, -1.55), knee=(1.95, -1.70), t1=(1.62, -2.85),
+                     tarsus=[(1.45, -3.12), (1.25, -3.40)], fr=0.185, tr=0.125, front=False,
+                     claws="flat", reach_up=False),
 }
 
 
-def legs_tucked():
-    belly = belly_sampler()
+def legs_mold():
+    under = belly_sampler(("Elytra", "Mesothorax", "Pronotum", "Head", "Ventral", "Mandible.R"))
     S, ST = LEG_THICK, LEG_THICK * TARSUS_THICK
     lift = np.array([0, 0, LIFT])
-    for name, L in TUCKED.items():
+    vr_tar = 0.05 * ST * 0.95 * 0.85
+    for name, L in MOLD.items():
         fr, tr = L["fr"] * S, L["tr"] * S
         vr_f = lambda s: fr * (0.78 + 0.32 * math.sin(math.pi * s) ** 0.6) * (1 - 0.15 * s) * 0.62
         vr_t = lambda s: tr * (0.62 + 0.48 * s ** 1.2) * 0.8
         f0, knee, t1 = (np.array(L[k], float) for k in ("f0", "knee", "t1"))
-        fm = (f0 + knee) / 2
-        P = lambda xy, z: np.array([xy[0], xy[1], z]) + lift
-        # femur centre line a little below the underside: upper half sunk in
-        zf = [belly(*f0, 0.3) - 0.35 * vr_f(0), belly(*fm, 0.35) - 0.35 * vr_f(0.5),
-              belly(*knee, 0.25) - 0.35 * vr_f(1)]
-        tm = (knee + t1) / 2
-        if L["stacked"]:
-            # tibia pressed against the underside of its femur
-            def under_femur(xy):
-                u = np.clip(np.dot(xy - f0, knee - f0) / np.dot(knee - f0, knee - f0), 0, 1)
-                z = np.interp(u, [0, 0.5, 1], zf)
-                return z - 0.8 * vr_f(u)
-            zt = [zf[2], under_femur(tm), under_femur(t1)]
-        else:
-            zt = [zf[2], belly(*tm, 0.3) - 0.35 * vr_t(0.5), belly(*t1, 0.25) - 0.35 * vr_t(1)]
-        tar = [P(t1, zt[2])] + [P(q, belly(*q, 0.15) - 0.45 * 0.05 * ST * 0.85) for q in L["tarsus"]]
+        fm, tm = (f0 + knee) / 2, (knee + t1) / 2
+
+        def W(xy, vr):
+            # world point resting on the ground (bottom at Z = 0); for the fore
+            # legs, raised where needed to touch the underside of the mandible
+            z = vr
+            if L["reach_up"]:
+                u = under(*xy)
+                if u is not None and u + LIFT - (z + vr) < 0.4:
+                    z = max(z, u + LIFT - 0.8 * vr)
+            return np.array([xy[0], xy[1], z])
+
         coxa = np.array(L["coxa"], float)
-        leg(name, coxa=P(coxa, belly(*coxa) - 0.05), f0=P(f0, zf[0]), knee=P(knee, zf[2]),
-            t1=tar[0], tarsus=tar, femur_r=L["fr"], tibia_r=L["tr"], front=L["front"],
-            fmid=P(fm, zf[1]), tmid=P(tm, zt[1]), lifted=True, tucked=True)
+        tar = [W(t1, vr_t(1))] + [W(q, vr_tar) for q in L["tarsus"]]
+        leg(name, coxa=np.array([*coxa, (under(*coxa) or 0.4) - 0.05]) + lift,
+            f0=W(f0, vr_f(0)), knee=W(knee, vr_f(1)), t1=tar[0], tarsus=tar,
+            femur_r=L["fr"], tibia_r=L["tr"], front=L["front"],
+            fmid=W(fm, vr_f(0.5)), tmid=W(tm, vr_t(0.5)), lifted=True, claws=L["claws"])
 
 
 def legs_standing():
@@ -1297,8 +1303,8 @@ def main():
     percent = int(argv[argv.index("--percent") + 1]) if "--percent" in argv else 100
     only = argv[argv.index("--only") + 1].split(",") if "--only" in argv else None
 
-    # --pose standing|tucked builds one file; default: both, rendering the tucked one
-    poses = [argv[argv.index("--pose") + 1]] if "--pose" in argv else ["standing", "tucked"]
+    # --pose standing|mold builds one file; default: both, rendering the mould pose
+    poses = [argv[argv.index("--pose") + 1]] if "--pose" in argv else ["standing", "mold"]
     for pose in poses:
         set_pose(pose)
         cams = build(samples)
