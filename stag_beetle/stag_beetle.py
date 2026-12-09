@@ -853,6 +853,7 @@ def spike(part, mat, base, direction, length, r0, bend=(0, 0, -1), bend_amt=0.15
 
 
 LEG_THICK = 2.0   # cross-section scale of all legs (joint positions unchanged)
+TARSUS_THICK = 2.0   # extra scale for the tarsi and claws on top of LEG_THICK
 
 
 def leg(name, coxa, f0, knee, t1, tarsus, femur_r, tibia_r, front=False):
@@ -908,7 +909,8 @@ def leg(name, coxa, f0, knee, t1, tarsus, femur_r, tibia_r, front=False):
     ellipsoid(part, "Joint_Membrane", t1, (0.05 * S, 0.05 * S, 0.05 * S), K=16, M=10)
 
     # tarsus: 5 segments, last one long, ending in a pair of claws
-    up = np.array([0, 0, 0.045 * (S - 1)])
+    ST = S * TARSUS_THICK
+    up = np.array([0, 0, 0.045 * (ST - 1)])
     poly, _ = resample(catmull_rom([t1] + [np.array(p, float) + up for p in tarsus[1:]]), 400)
     seglen = np.linalg.norm(np.diff(poly, axis=0), axis=1)
     cum = np.concatenate([[0], np.cumsum(seglen)])
@@ -918,14 +920,14 @@ def leg(name, coxa, f0, knee, t1, tarsus, femur_r, tibia_r, front=False):
         a, b = fracs[k] * total, fracs[k + 1] * total
         sel = np.linspace(a + 0.008, b, 8)
         pts = np.stack([np.interp(sel, cum, poly[:, j]) for j in range(3)], 1)
-        r0 = (0.050 if k < 4 else 0.042) * S
+        r0 = (0.050 if k < 4 else 0.042) * ST
         tube(part, "Chitin_Tarsus", pts,
              lambda s, r0=r0: r0 * (0.65 + 0.45 * s ** 1.5 - 0.15 * (s > 0.92)),
              K=20, flat=0.85, M=24)
         # tiny ventral setae pads (golden) at segment ends
         if k < 4:
-            ellipsoid(part, "Setae_Orange", pts[-1] + np.array([0, 0, -0.025 * S]),
-                      (0.025 * S, 0.03 * S, 0.012 * S), axis=pts[-1] - pts[-2], K=12, M=8)
+            ellipsoid(part, "Setae_Orange", pts[-1] + np.array([0, 0, -0.025 * ST]),
+                      (0.025 * ST, 0.03 * ST, 0.012 * ST), axis=pts[-1] - pts[-2], K=12, M=8)
     tip = poly[-1]
     tdir2 = (poly[-1] - poly[-12])
     tdir2 /= np.linalg.norm(tdir2)
@@ -933,11 +935,11 @@ def leg(name, coxa, f0, knee, t1, tarsus, femur_r, tibia_r, front=False):
     lat /= np.linalg.norm(lat)
     for sgn in (-1, 1):
         p0 = tip - tdir2 * 0.01
-        p1 = tip + (tdir2 * 0.07 + lat * sgn * 0.035 + np.array([0, 0, 0.005])) * S
-        p2 = tip + (tdir2 * 0.12 + lat * sgn * 0.055 + np.array([0, 0, -0.035])) * S
-        p3 = tip + (tdir2 * 0.13 + lat * sgn * 0.06 + np.array([0, 0, -0.08])) * S
+        p1 = tip + (tdir2 * 0.07 + lat * sgn * 0.035 + np.array([0, 0, 0.005])) * ST
+        p2 = tip + (tdir2 * 0.12 + lat * sgn * 0.055 + np.array([0, 0, -0.035])) * ST
+        p3 = tip + (tdir2 * 0.13 + lat * sgn * 0.06 + np.array([0, 0, -0.08])) * ST
         tube(part, "Chitin_Mandible", [p0, p1, p2, p3],
-             lambda s: (0.016 * (1 - s) ** 0.8 + 0.002) * S, K=12, M=24, tip1=0.005)
+             lambda s: (0.016 * (1 - s) ** 0.8 + 0.002) * ST, K=12, M=24, tip1=0.005)
     build_object(part, mirror=True)
 
 
