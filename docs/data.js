@@ -20,6 +20,8 @@ export const BEETLES = {
     facts: ['只有雄蟲有角，雌蟲沒有。', '從卵到成蟲死亡大約一年，成蟲在野外通常只活一到三個月。', '用刷子一樣的嘴巴舔樹液，不會咬人吸血。'] },
   titanus:  { name: '扁鍬形蟲', latin: 'Dorcus titanus', home: '台灣', reach: 2.4, hp: 104, pow: { ram: 25, lift: 25, hold: 33 }, 
     facts: ['頭上的「夾子」不是角，是長得很大的大顎。', '雄蟲約 2.5 到 7 公分，在台灣平地就找得到。', '身體很扁，可以躲進樹縫和樹洞。'] },
+  siva:     { name: '鬼豔鍬形蟲', latin: 'Odontolabis siva', home: '台灣', reach: 2.65, hp: 98, pow: { ram: 32, lift: 24, hold: 30 },
+    facts: ['大型的鍬形蟲，雄蟲最長可以到 9 公分左右。', '同樣是雄蟲，大顎卻有長有短，分成三種牙型。', '夏天的 7、8 月最多，晚上會飛向燈光，也會來吃樹液。'] },
   hercules: { name: '長戟大兜蟲', latin: 'Dynastes hercules', home: '中南美洲', reach: 2.95, hp: 108, pow: { ram: 32, lift: 31, hold: 24 }, 
     facts: ['連角一起算，最長可以到 17 公分左右。', '翅鞘乾燥時是黃綠色，空氣潮濕時會變黑。', '牠住在中南美洲。外國甲蟲不可以在台灣放生，會影響本土昆蟲。'] },
 };

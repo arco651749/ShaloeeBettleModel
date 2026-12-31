@@ -279,12 +279,14 @@ const P = {
     e: { z0: .4, L: 1.27, W: .555, H: .375, yb: -.03, ex: 1, ey: .92 }, wing: .4, foot: 1 },
   titanus: { y: .42, hz: .82, hy: .0, body: '#140e0b', tip: '#0c0807', pron: '#17100d', leg: '#0b0908', hair: '#8a5a24', rough: .44, coat: .55, coatR: .28,
     e: { z0: .3, L: 1.3, W: .525, H: .355, yb: -.03, ex: .95, ey: .84, m: .5, e: 2.2, front: .88 }, wing: .3, foot: 1 },
+  siva: { y: .44, hz: .84, hy: -.01, body: '#0f0b0a', tip: '#080606', pron: '#110c0b', leg: '#0f0b0a', hair: '#8a5a24', rough: .24, coat: .95, coatR: .1,
+    e: { z0: .32, L: 1.3, W: .6, H: .39, yb: -.03, ex: 1, ey: .92, m: .5, e: 2.1, front: .87 }, wing: .4, foot: 1.03 },
   hercules: { y: .47, hz: .94, hy: -.09, body: '#090706', tip: '#060404', pron: '#0a0807', leg: '#0a0807', hair: '#c98a34', rough: .4, coat: .55, coatR: .26,
     e: { z0: .4, L: 1.3, W: .575, H: .4, yb: -.03, ex: 1, ey: .9 }, wing: .4, foot: 1.04 },
 };
 
 export function makeBeetle(id) {
-  const c = P[id], root = new THREE.Group(), body = new THREE.Group(), head = new THREE.Group(), stag = id === 'titanus', herc = id === 'hercules', kab = id === 'kabuto';
+  const c = P[id], root = new THREE.Group(), body = new THREE.Group(), head = new THREE.Group(), siva = id === 'siva', stag = id === 'titanus' || siva, herc = id === 'hercules', kab = id === 'kabuto';
   root.add(body); body.position.y = c.y; head.position.set(0, c.hy, c.hz); body.add(head);
   const opt = { roughness: c.rough, clearcoat: c.coat, clearcoatRoughness: c.coatR, roughnessMap: wear, vertexColors: true };
   const mBody = shell('#ffffff', { ...opt, bumpScale: .5 }), mLeg = shell('#ffffff', { ...opt, roughness: c.rough * .9, bumpScale: .4 });
@@ -318,7 +320,7 @@ export function makeBeetle(id) {
   };
   const rel = (x, u, cc, r) => {                         // 中縫、縱溝、肩瘤、外緣
     let y = -.012 * bell(x, 0, .009) + .005 * bell(x, .024, .012) - .006 * bell(x, .05, .01) + (stag ? .008 : .02) * bell(u, .1, .055) * bell(r, .72, .13) + .012 * bell(u, .84, .05) * bell(r, .5, .2) - .008 * bell(r, .975, .012);
-    if (stag) y += .0008 * Math.cos(x * 70) * smooth(.06, .12, x) * smooth(.98, .8, r) * smooth(0, .1, u);
+    if (stag && !siva) y += .0008 * Math.cos(x * 70) * smooth(.06, .12, x) * smooth(.98, .8, r) * smooth(0, .1, u);
     if (kab) y += .003 * Math.cos(x * 46) * smooth(.06, .14, x) * smooth(.95, .7, r) * smooth(.04, .2, u) + .0015 * n3(x * 28, u * 26, 1);
     return y;
   };
@@ -351,9 +353,10 @@ export function makeBeetle(id) {
 
   // 前胸背板（兜蟲的胸角直接從背板長出來）
   const pz0 = E.z0 - .015, pz1 = stag ? .85 : .95, groove = (x, dy, z) => .012 * bell(z, pz0 + .035, .011) + .01 * bell(z, pz1 - .035, .011);
-  const pw = kab ? u => .535 * (1 - .36 * smooth(.3, 1.05, u) - .02 * smooth(.25, 0, u)) : herc ? u => .55 * (1 - .36 * smooth(.3, 1, u) - .03 * smooth(.25, 0, u)) : u => .545 * (1 - .05 * smooth(.5, 1, u) - .07 * smooth(.35, 0, u));
+  const pw = kab ? u => .535 * (1 - .36 * smooth(.3, 1.05, u) - .02 * smooth(.25, 0, u)) : herc ? u => .55 * (1 - .36 * smooth(.3, 1, u) - .03 * smooth(.25, 0, u))  : siva ? u => .6 * (1 - .13 * smooth(.45, 1, u) - .16 * smooth(.4, 0, u)) : u => .545 * (1 - .05 * smooth(.5, 1, u) - .07 * smooth(.35, 0, u));
   const pt = kab ? u => .35 * (1 - .3 * smooth(.3, 1, u)) : herc ? u => .42 * (1 - .22 * smooth(.45, 1, u)) : u => .355 * (1 - .2 * smooth(.45, 1, u) - .06 * smooth(.25, 0, u));
   const pr = [sect({ z0: pz0, z1: pz1, w: pw, t: pt, b: () => stag ? .19 : .2, y: () => E.yb + (stag ? .005 : .01), p: stag ? 2.3 : 2.15, r0: stag ? .2 : .14, r1: stag ? .3 : .46, mod: groove })];
+  if (siva) both(s => pr.push(curve(mir([[.5, -.01, .56], [.62, -.02, .53], [.7, -.03, .47]], s), [.075, .04, .01], { k: .06, n: 6 }), curve(mir([[.46, -.01, .78], [.55, -.01, .82], [.6, -.015, .84]], s), [.07, .035, .01], { k: .06, n: 5 })));     // 胸側尖刺
   if (kab) { pr.push(curve([[0, .22, .62], [0, .36, .78], [0, .46, .95]], [.15, .06, .044], { k: .13 })); both(s => pr.push(curve(mir([[0, .455, .94], [.05, .51, 1.03], [.115, .555, 1.1]], s), [.046, .034, .011], { k: .05, n: 8 }))); }
   if (herc) {
     pr.push(curve([[0, .15, .55], [0, .3, .95], [0, .405, 1.45], [0, .375, 2.05], [0, .22, 2.6], [0, .06, 2.9]], [.27, .165, .098, .078, .064, .03], { k: .2, n: 34, flat: 1.12 }));
@@ -380,7 +383,16 @@ export function makeBeetle(id) {
     hp.push(curve([[0, -.02, .1], [0, -.06, .5], [0, -.03, 1.0], [0, .13, 1.45], [0, .4, 1.72]], [.15, .088, .07, .052, .014], { k: .12, n: 30, flat: 1.15 }));
     hp.push(curve([[0, -.02, .84], [0, .1, .87]], [.05, .014], { k: .05, n: 4 }), curve([[0, .06, 1.25], [0, .19, 1.22]], [.045, .012], { k: .05, n: 4 }), curve([[0, .21, 1.53], [0, .29, 1.48]], [.035, .01], { k: .04, n: 4 }));
   }
-  if (stag) {
+  if (siva) {
+    hp.push(sect({ z0: -.1, z1: .42, w: u => .45 * (1 - .1 * smooth(.35, 0, u) - .14 * smooth(.6, 1, u)), t: u => .26 * (1 - .4 * smooth(.35, 1, u)), b: () => .17, p: 2.2, r0: .3, r1: .4, k: .05, mod: (x, dy, z) => .07 * bell(x, 0, .22) * smooth(.14, .4, z) * (dy > 0 ? 1 : 0) }), ball([0, -.03, .43], [.15, .05, .07], { k: .05 }));
+    both(s => {
+      hp.push(curve(mir([[.36, .02, .05], [.5, .02, .03], [.585, .01, -.03]], s), [.095, .05, .012], { k: .06, n: 6 }));                       // 眼後尖刺
+      hp.push(curve(mir([[.27, .03, .26], [.41, .05, .55], [.485, .09, .95], [.45, .14, 1.36], [.31, .17, 1.69], [.12, .17, 1.88]], s), [.165, .115, .085, .075, .066, .014], { flat: .85, k: .06, n: 40 }));
+      hp.push(curve(mir([[.4, .05, .6], [.29, .07, .69], [.2, .085, .74]], s), [.095, .055, .012], { flat: .85, k: .05, n: 8 }));
+      for (const [x, y, z, l] of [[.42, .15, 1.4, .1], [.36, .16, 1.55, .1], [.26, .17, 1.7, .08]]) hp.push(curve(mir([[x, y, z], [x - l - .04, y + .01, z + .03]], s), [.052, .01], { flat: .85, k: .035, n: 4 }));
+    });
+  }
+  if (stag && !siva) {
     hp.push(sect({ z0: -.1, z1: .4, w: u => .47 * (1 - .06 * smooth(.4, 0, u) - .1 * smooth(.62, 1, u)), t: u => .275 * (1 - .22 * smooth(.45, 1, u)), b: () => .17, p: 2.35, r0: .3, r1: .4, k: .05, mod: (x, dy, z) => .055 * bell(x, 0, .19) * smooth(.12, .4, z) * (dy > 0 ? 1 : 0) }));
     hp.push(ball([0, -.03, .41], [.13, .05, .07], { k: .05 }));
     both(s => {
@@ -575,7 +587,7 @@ export function makePupa(kind = 'kabuto') {           // 角或大顎依品種�
   const q = [ball([0, .28, -.05], [.5, .4, .37], { k: .1 }), ball([0, .06, .12], [.4, .5, .27], { k: .08 }), ball([0, .68, -.03], [.45, .27, .345], { k: .05 }), ball([0, .69, .25], [.225, .2, .2], { k: .035 }), ball([0, .54, .4], [.1, .09, .07], { k: .05 })];
   if (kind === 'kabuto') { q.push(curve([[0, .78, .32], [0, 1.0, .5], [0, 1.28, .55]], [.165, .115, .125], { k: .09, n: 14 }), curve([[0, .86, .0], [0, .98, .14]], [.13, .06], { k: .1, n: 5 })); both(s => q.push(curve(mir([[.02, 1.27, .55], [.14, 1.4, .56], [.25, 1.47, .53]], s), [.112, .098, .062], { k: .045, n: 8 }))); }
   if (kind === 'hercules') q.push(curve([[0, .76, .34], [0, .96, .56], [0, 1.24, .66], [0, 1.42, .64]], [.15, .1, .085, .06], { k: .07, n: 16 }), curve([[0, .82, .0], [0, 1.12, .14], [0, 1.45, .28], [0, 1.68, .36]], [.2, .13, .105, .075], { k: .1, n: 18 }));
-  if (kind === 'titanus') both(s => q.push(ball([s * .17, .7, .3], [.14, .15, .16], { k: .05 }), curve(mir([[.15, .66, .44], [.27, .48, .6], [.25, .24, .65], [.1, .08, .63]], s), [.1, .085, .07, .045], { k: .04, n: 16 }), curve(mir([[.26, .46, .61], [.15, .4, .65]], s), [.055, .035], { k: .03, n: 5 })));     // 鍬形蟲：大顎往下收在胸前
+  if (kind === 'titanus' || kind === 'siva') both(s => q.push(ball([s * .17, .7, .3], [.14, .15, .16], { k: .05 }), curve(mir([[.15, .66, .44], [.27, .48, .6], [.25, .24, .65], [.1, .08, .63]], s), [.1, .085, .07, .045], { k: .04, n: 16 }), curve(mir([[.26, .46, .61], [.15, .4, .65]], s), [.055, .035], { k: .03, n: 5 })));     // 鍬形蟲：大顎往下收在胸前
   both(s => q.push(ball([s * .15, .57, .42], [.055, .075, .05], { k: .025 }), curve(mir([[.19, .62, .34], [.28, .575, .31], [.35, .55, .24]], s), [.035, .03, .036], { k: .02, n: 8 })));
   const w = [], l = [], q0 = q.slice(0, 5);
   const drawBody = () => add(g, sculpt(q, { h: .021, col: (x, y, z) => hornC(x, y, z).lerp(K, near([...l, ...w], x, y, z)), mod: (x, y, z) => .003 * n3(x * 13, y * 13, z * 13) + (y > .9 && y < 1.3 ? .003 * n3(x * 8, y * 46, z * 8) : 0) + (z < .1 && y > .35 && y < .95 ? .0016 * n3(x * 30, y * 30, z * 30) : 0) }), m);

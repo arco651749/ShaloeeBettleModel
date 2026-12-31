@@ -265,7 +265,7 @@ const ICON = {
 };
 async function battle() {
   const foeId = WAVES[save.wave], B = FOES[foeId], all = fullSet(), lap = save.saved;      // 每守住一輪，下一輪更強
-  const team = [save.active, ...Object.keys(save.own).filter(i => i !== save.active)];        // 出場的倒下，隊友接力
+  const team = [save.active, ...Object.keys(save.own).filter(i => i !== save.active).sort(() => Math.random() - .5)].slice(0, 3);   // 一場最多三隻，倒下由隊友接力
   const max = { foe: Math.round(B.hp * (1 + (team.length - 1) * .4) + lap * 12) }, hp = { ...max };
   const honest = Math.max(.45, [.85, .75, .65, .5][save.wave] - lap * .05), force = .9 * (1 + .4 * (team.length - 1));   // 越後面假動作越多；隊友越多，對手也越強
   let boost = 1, round = 0, A, me, pow;
