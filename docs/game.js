@@ -215,6 +215,14 @@ async function battle() {
     await anim(2, t => { me.p.walk = 1; p.x = x0 - 2.5 * t - 6 * t * t; });
     me.g.visible = false; me.p = {}; panel.classList.remove('cine'); aim(.09);
   };
+  // 我方張開翅膀飛進場（開場、隊友接力）：從後上方滑下來，落地後收翅膀
+  const flyin = async title => {
+    const p = me.g.position, r = me.g.rotation, X = me.x, wide = cine(); me.g.visible = true; p.set(X - 8, 4.6, -1.6); r.z = .5; me.p.open = 1;
+    look({ w: wide ? 11 : 8.5, h: wide ? 5 : 6, e: .36, a: wide ? -.3 : -.6, tx: -.8, ty: wide ? 1.1 : 1.4, ease: .09 }); shout(title, `${A.name}飛來了`); snd('wingopen'); loop('wings', .8);
+    await anim(1.7, t => { const e = 1 - (1 - t) ** 2, d = 1 - t; p.set(mix(X - 8, X, e), 4.6 * d * d + .5 * Math.sin(t * Math.PI) * d + Math.sin(t * 9) * .1 * d, -1.6 * d * d); r.set(.18 * Math.sin(t * 7) * d, 0, .5 * Math.min(1, d * 2.2)); });
+    p.set(X, 0, 0); r.set(0, 0, 0); loop('wings', 0); snd('land'); snd('ok'); S.shake = .2; fx.dust(V(X, .1)); fx.leaves(4); me.p.crouch = .8;
+    await anim(.45, t => { me.p.open = 1 - t; me.p.crouch = .8 * (1 - t); }); panel.classList.remove('cine'); aim(.09); await rest(.3); await wait(.5);
+  };
   // 對手認輸：翻身站好，轉身離開。會飛的飛走，其他的沿著樹幹爬走
   const leave = async () => {
     const p = foe.g.position, r = foe.g.rotation, fly = foeId === 'hornet' || foeId === 'mantis', wide = cine();
@@ -237,13 +245,13 @@ async function battle() {
   // 翻滾時以身體中心為軸（c 是中心高度），翻過來背才不會陷進樹皮
   const pv = new THREE.Vector3(), pq = new THREE.Quaternion(), pivot = f => f.b.position.set(0, -f.c, 0).add(pv.set(0, f.c, 0).applyQuaternion(pq.copy(f.g.quaternion).invert())), keep = f => { const o = (f.solid ||= solid(f.b))(f.g, f.c, f.sink); if (o) f.b.position.add(o.applyQuaternion(pq.copy(f.g.quaternion).invert())); };
   S.tick = () => { pivot(me); pivot(foe); foe.g.updateMatrixWorld(true); poseBeetle(me.b, S.clock, me.p); poseFoe(fb, S.clock + 1, foe.p); if (me.g.visible) keep(me); if (foe.g.visible && foeId !== 'ants') keep(foe); };
-  snd(foeId); hum(.35); shout(B.boss ? '魔王出現！' : '保護家園！', B.intro); tell.textContent = '看對手的動作，選能贏牠的招式'; await rest(1.2); await wait(1);
+  snd(foeId); hum(.35); me.g.visible = false; shout(B.boss ? '魔王出現！' : `${B.name}來了！`, B.intro); tell.textContent = '看對手的動作，選能贏牠的招式'; await rest(1.2); await wait(.7); await flyin('保護家園！');
   // 回合結尾：有人倒下就換隊友接力；分出勝負傳回 true
   const over = async () => {
     draw(); if (hp.foe <= 0) return true;
     if (hp.me > 0) { await rest(.6); return false; }
     if (!team.length) return true;
-    snd('lose'); shout('先回去休息！', `${A.name}轉身離開了`); await retreat(); enter(team.shift()); shout('隊友接力！', `${A.name}上場`); snd('ok'); await rest(1); await wait(.6); return false;
+    snd('lose'); shout('先回去休息！', `${A.name}轉身離開了`); await retreat(); enter(team.shift()); await flyin('隊友接力！'); return false;
   };
   while (true) {
     if (!tricked && hp.foe <= max.foe / 2) { tricked = true; await trick(); await wait(1.2); if (await over()) break; }
