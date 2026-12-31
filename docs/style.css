@@ -26,7 +26,7 @@ h1,h2,p{margin:0}h1,h2{line-height:1.2;font-weight:900}
 .cards button{padding:0;min-height:0;background:none;border-radius:8px}.cards img{width:100%;display:block;filter:drop-shadow(0 4px 4px #3d211455)}
 .cards button:active{transform:scale(.95)}
 @keyframes sway{50%{transform:rotate(3deg)}}
-.trail{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;text-align:center;font-size:13px;font-weight:700}
+.trail{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;text-align:center;font-size:clamp(12px,3.6vw,14px);white-space:nowrap;font-weight:700}
 .trail>span{border-top:7px solid #e6d3ab;padding-top:4px}.trail>.done{border-color:var(--leaf)}.trail>.now{border-color:var(--red)}
 /* 召喚 */
 .summon{height:100%;display:grid;place-content:center;justify-items:center;gap:24px;padding:16px;text-align:center;background:radial-gradient(circle at 50% 45%,#ffe9a8,#c98b3c 45%,#4a2a18 85%)}

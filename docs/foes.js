@@ -1,4 +1,4 @@
-// 反派：螞蟻大軍、蜘蛛、蜈蚣、大黃蜂。同樣頭朝 +Z、腳底 y=0。
+// 反派：螞蟻大軍、蜘蛛、蜈蚣、魔花螳螂、大黃蜂。同樣頭朝 +Z、腳底 y=0。
 import * as THREE from './vendor/three.module.min.js';
 import { blob, tube, spow, bell, h3, n3, tumble } from './tools.js';
 const put = (p, g, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; p.add(o); return o; };
@@ -444,6 +444,96 @@ function hornet() {
   return { root, pose(t, { walk, crouch, nod }) { const fly = 1 - crouch * .85; b.position.y = S * .76 + fly * (.22 + Math.sin(t * 3) * .05) + nod * .35; b.rotation.x = -.1 + walk * .3 - nod * .45 + crouch * .1; ab.rotation.x = -.05 - nod * .5 + Math.sin(t * 2.5) * .05; h.rotation.x = Math.sin(t * 1.9) * .08; h.rotation.y = Math.sin(t * 1.1) * .15; for (const w of wings) w.g.rotation.set(.12, w.s * (.4 + w.back * .6), w.s * (.2 + Math.sin(t * 90 + w.back) * .42 * Math.max(.12, fly))); legs.forEach(l => { l.g.rotation.x = fly * (.15 + l.i * .12); l.g.rotation.z = -l.s * fly * .22 + Math.sin(t * 2 + l.ph) * .03; }); } };
 }
 
-const MAKE = { ants, spider, centipede, hornet };
+// ---------- 魔花螳螂 ----------
+// 葉片狀的構造：沿 +Y 長出、正面朝 +Z，中間有肋、邊緣薄。wl / wr 左右寬度(u)，col(u, v, 正面?)
+function frond(L, wl, wr, { t = () => .03, rib = .05, bend = () => 0, col, nu = 34, ns = 22 }) {
+  const pos = [], cols = [], idx = [];
+  for (let i = 0; i <= nu; i++) { const u = i / nu, k = i === 0 || i === nu ? .25 : 1; for (let j = 0; j < ns; j++) {
+    const a = Math.PI * 2 * j / ns, v = spow(Math.cos(a), .8), x = v * (v > 0 ? wr(u) : wl(u)) * k, f = Math.sin(a) > 0, c = C(col(u, v, f));
+    pos.push(x, u * L, Math.sin(a) * (.009 + t(u) * bell(x, 0, rib)) * k + bend(u, x)); cols.push(c.r, c.g, c.b);
+  } if (i) for (let j = 0; j < ns; j++) { const p = (i - 1) * ns + j, q = (i - 1) * ns + (j + 1) % ns; idx.push(p, q, q + ns, p, q + ns, p + ns); } }
+  for (let j = 1; j < ns - 1; j++) { const e = nu * ns; idx.push(0, j + 1, j, e, e + j, e + j + 1); }
+  return make(pos, cols, idx);
+}
+function mantis() {
+  const root = new THREE.Group(), b = new THREE.Group(), S = 1.3, FWD = .3; root.add(b); b.scale.setScalar(S); b.position.z = FWD;
+  const petal = chitin({ scale: [6, 6, 6], bump: .07, grain: .6, roughness: .46, glow: 1, side: THREE.DoubleSide }), skin = chitin({ scale: [10, 10, 10], bump: .2, grain: .6, roughness: .52, glow: .5 }), gloss = chitin({ scale: [9, 9, 9], facet: true, bump: .25, grain: .2, roughness: .2, clearcoat: .6, clearcoatRoughness: .12 });
+  const CREAM = '#e2d6b4', GREEN = '#a9b67c', BROWN = '#7d5a38', WHITE = '#f3ead8', PINK = '#dc6f86', RED = '#a80f33', NIGHT = '#130a1f', BLUE = '#2a3f9c';
+  // 葉脈：從中肋斜斜往外的細線
+  const vein = (u, v, n = 9) => bell(((u * n - Math.abs(v) * 1.6) % 1 + 1) % 1, .5, .07) * step(.04, .2, Math.abs(v)) + .6 * bell(v, 0, .05);
+  const bark = (u, v, k = 1) => C(CREAM).lerp(C(GREEN), .5 + .4 * n3(u * 5, v * 2, k)).lerp(C(BROWN), .55 * step(.25, .7, n3(u * 7, v * 4, k + 4)) + .35 * step(.75, 1, Math.abs(v)) + .3 * vein(u, v));
+  // 前胸：細長的脖子，上段左右展開成葉片狀的盾
+  const th = new THREE.Group(); th.position.set(0, 1.12, .05); b.add(th);
+  const NL = 1.42, wide = u => .075 + .06 * step(.2, 0, u) + .43 * step(.36, .66, u) * step(1.02, .68, u) * (1 - .1 * Math.sin(u * 60) ** 2), face = (u, v) => { const a = Math.abs(v), e = a + .07 * n3(u * 9, v * 3, 2);
+    return C(NIGHT).lerp(C(BLUE), .35 * bell(e, .24, .08)).lerp(C(RED), step(.24, .4, e)).lerp(C(PINK), step(.55, .74, e) * .8).lerp(C(WHITE), step(.76, .88, e)).lerp(C(GREEN), step(.92, 1, e) * .8).lerp(C('#4a0a1c'), .35 * vein(u, v)).lerp(C(CREAM), step(.46, .3, u)); };
+  put(th, ao(mottle(merge([
+    [frond(NL, wide, wide, { t: u => .085 - .02 * u, rib: .085, nu: 84, ns: 56, bend: (u, x) => .5 * x * x - .03 * Math.sin(u * 3), col: (u, v, f) => f ? face(u, v) : bark(u, v, 1) }), null],
+    ...[1, -1].flatMap(s => Array.from({ length: 8 }, (_, i) => { const u = .08 + i * .045; return [tube([[s * .08, u * NL, .01], [s * .115, u * NL + .012, .012]], [.014, .002], { n: 2, s: 5 }), BROWN]; }))]), .1, 5), [[0, 1.3, .2, .16, .6]], .12), petal);
+  // 頭：倒三角臉、尖尖的頭冠、往兩旁突出的錐形複眼
+  const h = new THREE.Group(); h.position.set(0, NL + .02, .05); th.add(h); const hp = [], he = [];
+  hp.push([zblob(.21, .2, .115, { p: .9, su: 56, sv: 40, fn: (v, n) => { v.x *= 1 - .62 * step(.25, -1, n.y); v.y -= .05 * step(0, -1, n.y); v.z += .022 * bell(v.x, 0, .05) * step(0, .6, n.z) * step(-.1, .1, v.y) - .012 * bell(v.y, -.04, .015) * step(.3, .8, n.z); },
+    col: (n, v) => C(CREAM).lerp(C(GREEN), .35 + .3 * n3(v.x * 9, v.y * 9, 3)).lerp(C(BROWN), .5 * step(.1, .6, n3(v.x * 14, v.y * 14, 8)) + .5 * bell(v.x, 0, .012) * step(0, .1, v.y) + .7 * bell(v.y, -.04, .014) + .6 * step(-.16, -.24, v.y) + .4 * bell(Math.abs(v.x), .1, .02) * step(-.05, .1, v.y)).lerp(C(PINK), .35 * step(.4, .9, n.z) * step(0, -.1, v.y)) }), null]);
+  hp.push([tube([[0, .1, -.02], [0, .24, -.045], [0, .38, -.03], [0, .53, .03]], [.115, .07, .042, .006], { n: 26, s: 16, flat: .8, col: t => C(CREAM).lerp(C(GREEN), .35).lerp(C(BROWN), .25 + .5 * t * (.6 + .4 * Math.sin(t * 34))) }), null]);
+  both(s => {
+    he.push([blob(.12, .15, .1, { su: 48, sv: 40, fn: (v, n) => { const k = Math.max(0, s * n.x); v.y *= 1 - .45 * k * k; v.z *= 1 - .4 * k * k; v.x += s * .09 * k * k; v.y += s * v.x * .75; }, col: n => C('#c9bb92').lerp(C('#6d4c3c'), .65 * step(.1, .8, Math.sin(n.y * 15 + n.x * s * 7 + n3(n.x * 4, n.y * 4, 2)))).lerp(C('#120a0d'), bell(Math.hypot(n.x * s - .3, n.y + .05, n.z - .9), 0, .1) + .45 * step(.4, 1, -n.y)) }), null, s * .2, .055, .02]);
+    hp.push([frond(.15, u => .035 * Math.sin(Math.PI * u) + .006, u => .05 * Math.sin(Math.PI * u) + .006, { t: () => .008, nu: 8, ns: 10, col: (u, v) => bark(u, v, 6) }).rotateZ(-s * .5), null, s * .075, .15, -.02]);
+    const cv = new THREE.CatmullRomCurve3(mir([[.05, .1, .1], [.1, .3, .17], [.24, .55, .16], [.42, .74, .1]], s).map(p => new THREE.Vector3(...p))), A = cv.getPoints(16).map(p => p.toArray());
+    hp.push([limb(A, A.map((_, i) => .015 - i * .0007), { s: 6, slim: 0, col: k => C(BROWN).lerp(C('#2c1a12'), k / 16) }), null], [limb(mir([[.03, -.2, .06], [.05, -.25, .08], [.045, -.295, .085]], s), [.012, .011, .006], { s: 6, slim: 0, col: () => '#a88a62' }), null], [blob(.018, .018, .016, { su: 8, sv: 6 }), '#d8a050', s * .035, .1, .108]);
+  });
+  put(h, ao(merge(hp), [[.24, .06, .03, .12, .4], [-.24, .06, .03, .12, .4]], .25), skin); put(h, ao(merge(he), [], .12), gloss);
+  // 前腳：基節和腿節都長成花瓣；內側紅、白、藍紫，張開來嚇退敵人；邊緣一排利刺
+  const arms = [], CL = .86, FL = 1.06, TL = .74;
+  const inner = (u, v, k) => { const e = u + .1 * n3(u * 5, v * 3.2, k) + .045 * n3(u * 17, v * 11, k + 3) + (k === 1 ? .16 : -.2) * v * v, spot = step(.3, .5, n3(u * 13, v * 8, k + 7)); return k === 1
+    ? C(NIGHT).lerp(C('#4a2f8f'), .6 * bell(e, .3, .06)).lerp(C(WHITE), step(.35, .39, e)).lerp(C(PINK), step(.42, .56, e)).lerp(C(RED), step(.5, .72, e)).lerp(C('#5a0820'), .6 * spot * step(.55, .7, e))
+    : C(RED).lerp(C(PINK), step(.08, .22, e)).lerp(C(WHITE), step(.18, .34, e)).lerp(C(PINK), .5 * spot * step(.3, .2, e)).lerp(C('#4a2f8f'), .9 * step(.36, .4, e)).lerp(C(NIGHT), step(.39, .45, e)).lerp(C(BLUE), .55 * bell(e, .5, .04)).lerp(C(WHITE), step(.57, .6, e)).lerp(C(PINK), step(.64, .74, e)).lerp(C(RED), step(.7, .88, e)); };
+  const petalCol = (k, out) => (u, v, f) => { if (!f) return bark(u, v, 2 + k); const a = v * out; return inner(u, v, k).lerp(C('#30081a'), .4 * vein(u, v, 11)).lerp(C(WHITE), step(.72, .84, a) * .9).lerp(C(GREEN), step(.88, 1, a) * .75); };
+  both(s => {
+    const lobe = (n, w, a, p) => u => (n + w * Math.sin(Math.PI * Math.min(1, u ** a)) ** p) * (1 - .06 * Math.sin(u * 40) ** 2), pick2 = (o, i) => s > 0 ? [i, o] : [o, i];
+    const spikes = (L, n, x0, len, c) => Array.from({ length: n }, (_, i) => { const u = .14 + .78 * i / (n - 1), l = len * (i % 2 ? .6 : 1); return [tube([[-s * x0(u) * .85, u * L, .01], [-s * (x0(u) + l * .5), u * L + l * .22, .03], [-s * (x0(u) + l), u * L + l * .55, .035]], [.02, .013, .002], { n: 4, s: 6 }), c]; });
+    const cx = new THREE.Group(), fe = new THREE.Group(), ti = new THREE.Group(); cx.position.set(s * .13, .82, .09); fe.position.y = CL; ti.position.set(0, FL, .03); th.add(cx); cx.add(fe); fe.add(ti);
+    const ci = lobe(.05, .05, 1, 1), co = lobe(.07, .34, 1.4, .75), fi = lobe(.055, .07, .8, 1), fo = lobe(.07, .46, .72, .7);
+    put(cx, ao(merge([[frond(CL, ...pick2(co, ci), { t: () => .055, rib: .06, nu: 80, ns: 56, bend: (u, x) => .22 * x * x, col: petalCol(1, s) }), null], ...spikes(CL, 7, ci, .06, '#3a1420'), [blob(.075, .07, .06, { su: 14, sv: 10 }), '#5a3a2a', 0, CL, 0]]), [], .1), petal);
+    put(fe, ao(merge([[frond(FL, ...pick2(fo, fi), { t: u => .07 - .03 * u, rib: .07, nu: 96, ns: 60, bend: (u, x) => .3 * x * x, col: petalCol(2, s) }), null], ...spikes(FL, 13, fi, .13, '#1a0c12')]), [], .1), petal);
+    // 脛節：鐮刀，內側細密的刺，末端一根大鉤；跗節細細長長
+    const bow = u => -s * .1 * Math.sin(Math.PI * u), row = Array.from({ length: 12 }, (_, i) => { const u = .15 + i * .065; return [tube([[bow(u) + s * .02, u * TL, 0], [bow(u) + s * .085, u * TL + .045, .01]], [.013, .002], { n: 2, s: 5 }), '#1a0c12']; });
+    put(ti, ao(merge([[tube([0, .2, .4, .6, .8, 1].map(u => [bow(u), u * TL, 0]), [.045, .05, .046, .04, .035, .026], { n: 20, s: 10, col: t => C(CREAM).lerp(C(BROWN), .5 * step(.3, .9, Math.sin(t * 21))).lerp(C(RED), .35 * step(.7, 1, t)) }), null], ...row,
+      [tube([[0, TL * .97, 0], [s * .05, TL + .1, .01], [s * .13, TL + .12, .02]], [.03, .02, .003], { n: 8, s: 7 }), '#1a0c12'], [limb([[-s * .01, TL * .93, .0], [-s * .09, TL + .1, .02], [-s * .13, TL + .22, .03], [-s * .13, TL + .34, .04], [-s * .1, TL + .43, .05]], [.016, .014, .012, .011, .005], { s: 6, slim: 0, col: () => BROWN }), null]]), [], .15), skin);
+    arms.push({ s, cx, fe, ti });
+  });
+  // 中後胸與腹部：兩側有小葉片，腹部末端往上翹
+  const ab = new THREE.Group(); ab.position.set(0, 1.1, -.18); b.add(ab); put(b, ao(mottle(merge([[zblob(.17, .17, .36, { su: 32, sv: 26, col: (n) => C(CREAM).lerp(C(GREEN), .5).lerp(C(BROWN), .5 * step(0, -.8, n.y)) }), null, 0, 1.1, -.12]]), .2, 7), [], .35), skin);
+  const Ra = curve1([[0, .12], [.1, .19], [.35, .27], [.6, .27], [.82, .19], [1, .06]]), lift = s => .12 * s + .24 * s * s;
+  put(ab, ao(mottle(merge([[tergum([0, .15, .3, .45, .6, .74, .87, 1], 1.55, Ra, { su: 40, lip: .02, sy: .8, y: lift, col: (i, t, x, q) => C(CREAM).lerp(C(GREEN), .3 + .4 * (i % 2)).lerp(C(BROWN), .6 * step(.7, 1, t) + .35 * step(.2, -.6, q)).lerp(C(PINK), .3 * step(.5, 1, Math.abs(x)) * step(.1, -.3, q)) }), null],
+    ...[1, -1].flatMap(s => [.25, .4, .54, .68, .81].map((u, i) => [frond(.24 - i * .02, k => .07 * Math.sin(Math.PI * k ** .7) + .01, k => .07 * Math.sin(Math.PI * k ** .7) + .01, { t: () => .01, nu: 10, ns: 10, col: (k, v) => bark(k, v, 9 + i) }).rotateZ(-s * 1.9).rotateY(s * .35), null, s * Ra(u) * .85, lift(u) - .08, -u * 1.55]))]), .12, 6), [], .35), skin);
+  // 翅膀：前翅像淺綠色的葉子，威嚇時往上張開，露出後面的紅褐色後翅
+  const wings = [];
+  both(s => [[1.95, .1, .43, 0], [1.6, .12, .62, 1]].forEach(([L, wi, wo, back]) => {
+    const g = new THREE.Group(); g.position.set(s * .1, 1.24 - back * .02, -.12); b.add(g); const W = (w, a) => u => w * Math.sin(Math.PI * Math.min(1, .06 + .94 * u) ** a) ** .7 + .008, o = W(wo, back ? .8 : .72), i = W(wi, .8), col = back
+      ? (u, v) => C('#d9b79a').lerp(C('#b05a62'), .7 * step(.55, .05, u)).lerp(C(CREAM), .6 * step(.4, 1, u)).lerp(C('#6a3a35'), .5 * vein(u, v, 19))
+      : (u, v, f) => C(WHITE).lerp(C('#c2cf98'), .55 + .3 * n3(u * 4, v * 2, 5)).lerp(C('#6f8a4a'), .75 * vein(u, v, 16)).lerp(C('#8d6a45'), .5 * step(.86, 1, Math.abs(v)) + .35 * step(.88, 1, u)).lerp(C(NIGHT), .8 * bell(Math.hypot((u - .52) * 2.4, v * s - .3), 0, .13)).multiplyScalar(f ? 1 : .85);
+    const m = put(g, frond(L, ...(s > 0 ? [i, o] : [o, i]), { t: () => .008, rib: .04, nu: 90, ns: 44, bend: (u, x) => -.35 * x * x + .05 * Math.sin(u * 3), col }).rotateX(-Math.PI / 2), petal); m.castShadow = !back; wings.push({ g, s, back });
+  }));
+  // 四隻走路的腳：細長、腿節末端有小葉片；腳尖順著圓木低下去
+  const legs = [], leaf1 = u => (.1 * Math.sin(Math.PI * u ** .8) ** .8 + .004) * (1 - .15 * Math.sin(u * 14) ** 2);
+  [[.04, [[.3, .28, .3], [.72, -.42, .52], [.86, -1.06, .66], [.94, -1.1, .78]]], [-.26, [[.34, .3, -.34], [.74, -.4, -.78], [.84, -1.06, -1.12], [.88, -1.1, -1.26]]]].forEach(([z, p], i) => both(s => {
+    const g = new THREE.Group(); g.position.set(s * .1, 1.06, z); b.add(g); const q = p.map(([x, y, w]) => { const f = (x + .1) * S; return [x, y - (y < -1 ? (2.7 - Math.sqrt(7.29 - f * f)) / S - .04 : 0), w]; });
+    const lf = frond(.36, leaf1, leaf1, { t: () => .008, nu: 18, ns: 12, col: (u, v) => bark(u, v, 20 + i) }), d = new THREE.Vector3(...mir([q[1]], s)[0]).sub(new THREE.Vector3(...mir([q[0]], s)[0])).normalize(); lf.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d)); const at = mix(mir([q[0]], s)[0], mir([q[1]], s)[0], .58);
+    put(g, ao(merge([[limb(mir([[0, 0, 0], q[0], q[1], q[2], mix(q[2], q[3], .5), q[3]], s), [.07, .054, .04, .028, .022, .007], { s: 9, bow: .025, slim: 3, col: (k, t) => C(CREAM).lerp(C(GREEN), .4).lerp(C(BROWN), .85 * step(-.1, .7, Math.sin(t * 13 + k * 2)) + (k > 2 ? .3 : 0)) }), null], [lf, null, ...at]]), [], .25), skin); legs.push({ g, s, i, ph: (i + (s > 0)) % 2 * Math.PI });
+  }));
+  // 三種前腳姿勢：張開威嚇、收在胸前、往前揮抓 → [基節前後, 基節外張, 腿節前後, 腿節外張, 脛節收合]
+  const SHOW = [.05, -1.12, 0, .84, 2.55], FOLD = [1.95, -.3, -2.2, .1, 2.75], GRAB = [1.35, -.42, .15, .5, 1.15], A = [0, 0, 0, 0, 0]; let last = 0, sh = 1, gr = 0, w = 0;
+  return { root, pose(t, { walk, crouch, nod, over = 0 }) {
+    const dt = Math.min(.05, Math.max(0, t - last)), e = Math.abs(t - last) > 1 ? 1 : Math.min(1, dt * 11); last = t; w += (walk - w) * e;
+    gr += (Math.min(1, Math.max(0, nod * 1.8 - .75, (crouch - .8) * 4)) - gr) * Math.min(1, e * 2); sh += ((over ? .25 : 1 - step(.25, .7, crouch)) - sh) * e;                          // 前揮要快，張開慢一點
+    const wide2 = Math.max(0, -nod), sway = Math.sin(t * 1.35);
+    b.position.y = -S * (.2 * step(.3, 1, crouch)) + Math.sin(t * 2.1) * .015; th.rotation.set(.42 + gr * .5 + .25 * step(.4, 1, crouch) - wide2 * .38 + w * .12 + Math.sin(t * 1.9) * .02, sway * .07, sway * .06); h.rotation.set(-.3 - gr * .35 + wide2 * .3, Math.sin(t * .8) * .22 * (1 - gr), -sway * .12);
+    for (const a of arms) { for (let i = 0; i < 5; i++) A[i] = (FOLD[i] + (SHOW[i] - FOLD[i]) * sh) * (1 - gr) + GRAB[i] * gr; const q = Math.sin(t * 2.3 + a.s) * .035 + (over ? Math.sin(t * 17 + a.s * 2) * .4 : 0);
+      a.cx.rotation.set(A[0] + q, 0, a.s * (A[1] - wide2 * .18 + q)); a.fe.rotation.set(A[2], 0, a.s * (A[3] + q + wide2 * .1)); a.ti.rotation.z = a.s * (A[4] + q); }
+    const o = (over ? .1 : .25 + sh * .75) * (1 - gr * .35) + wide2 * .15; for (const g of wings) g.g.rotation.set(o * (.78 + g.back * .02) + .06 + Math.sin(t * 2.7) * .02 * o, -g.s * o * (.55 + g.back * .3), g.s * o * .25);
+    ab.rotation.x = -.05 + sh * .16 + Math.sin(t * 1.7) * .03; legs.forEach(l => { const k = t * 9 + l.ph; l.g.rotation.set(Math.sin(k) * .16 * w, 0, l.s * Math.max(0, Math.cos(k)) * .12 * w + l.s * .1 * step(.3, 1, crouch)); });
+  } };
+}
+
+const MAKE = { ants, spider, centipede, mantis, hornet };
 export function makeFoe(id) { const { root, pose } = MAKE[id](); root.userData = { id, pose }; pose(0, { walk: 0, crouch: 0, nod: 0 }); return root; }
 export const poseFoe = (o, t, { walk = 0, crouch = 0, nod = 0, over = 0 } = {}) => o.userData.pose(t, { walk, crouch, nod, over });

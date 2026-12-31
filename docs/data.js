@@ -40,12 +40,16 @@ export const FOES = {
     intro: '樹皮下鑽出好多隻腳，大蜈蚣來了！',
     facts: ['牠有 21 對腳，每一節身體長一對。', '頭邊的毒爪是第一對腳變成的，被咬會很痛，看到不要用手碰。'],
     tell: { ram: ['蜈蚣縮起身體，像彈簧一樣要往前衝'], lift: ['蜈蚣把頭壓低，想鑽到你下面'], hold: ['蜈蚣所有的腳都扣進樹皮'] } },
+  mantis:    { name: '魔花螳螂', latin: 'Idolomantis diabolica', kind: '昆蟲，6 隻腳', reach: 2.6, big: 1.75, zoom: 1.15, ty: 1.55, hp: 225, pow: { ram: 28, lift: 26, hold: 32 },
+    intro: '像一朵花突然張開！魔花螳螂擋住去路！',
+    facts: ['牠是世界上最大型的螳螂之一，雌蟲大約 13 公分長。', '遇到危險時，牠會舉起前腳，露出鮮豔的顏色，把敵人嚇跑。', '收起前腳時，牠看起來像花和葉子，等飛過來的蟲靠近再抓。', '牠住在非洲東部。外國昆蟲不可以在台灣放生，會影響本土昆蟲。'],
+    tell: { ram: ['螳螂身體往前傾，準備揮出前腳'], lift: ['螳螂壓低身體，鐮刀往下面伸'], hold: ['螳螂把前腳收在胸前，等著抓住你'] } },
   hornet:    { name: '大黃蜂', latin: 'Vespa mandarinia', kind: '昆蟲，6 隻腳', boss: true, reach: 2.55, big: 1.6, zoom: 1.4, hp: 240, pow: { ram: 33, lift: 30, hold: 27 },
     intro: '最強的對手！大黃蜂也想獨占樹液！',
     facts: ['牠是虎頭蜂的一種，正式名字叫中華大虎頭蜂，會聚在樹液旁趕走別的虎頭蜂。', '看到虎頭蜂或蜂窩，不揮手、不大叫，安靜離開。如果被一群追，護住頭快跑，找大人幫忙。', '牠會捕捉很多昆蟲，幫森林維持平衡。'],
     tell: { ram: ['大黃蜂往後飛高，準備俯衝'], lift: ['大黃蜂壓低身體，想從下面攻擊'], hold: ['大黃蜂降落，六隻腳抓緊樹皮'] } },
 };
-export const WAVES = ['ants', 'spider', 'centipede', 'hornet'];
+export const WAVES = ['ants', 'spider', 'centipede', 'mantis', 'hornet'];
 
 // 必殺技：名字，加一句真實行為
 export const SPECIALS = {
@@ -60,6 +64,7 @@ export const TRICKS = {
   ants:      { name: '爬滿全身！', tip: '點螞蟻，把牠們撥下去', real: '真的螞蟻會一大群爬上去，用數量對付大塊頭', win: '全部撥下去了！', lose: '好癢好癢！', hurt: 7, back: 16, n: 5, sec: 4 },
   spider:    { name: '飛撲！', tip: '圈圈疊在一起時點一下，躲開牠', real: '真的跳蛛會先看準距離，再一口氣撲過去', win: '躲開了！', lose: '被撲到了！', hurt: 26, back: 18 },
   centipede: { name: '全身纏繞！', tip: '一直點按鈕，掙脫牠', real: '真的蜈蚣會用好多隻腳抱住獵物', win: '掙脫了！', lose: '纏得好緊！', hurt: 26, back: 20 },
+  mantis:    { name: '鐮刀快斬！', tip: '圈圈疊在一起時點一下，躲開牠', real: '真的螳螂出手抓蟲，比眨眼還快', win: '躲開了！', lose: '被抓到了！', hurt: 29, back: 24 },
   hornet:    { name: '高空俯衝！', tip: '圈圈疊在一起時點一下，反擊牠', real: '真的大黃蜂會從空中衝下來，趕走靠近的蟲', win: '反擊成功！', lose: '被撞到了！', hurt: 32, back: 28 },
 };
 
@@ -70,10 +75,10 @@ export const MEDALS = {
   tug:     { mark: '力', name: '大力士', how: '平手連打贏 5 次' },
   quiz:    { mark: '博', name: '昆蟲小博士', how: '連續答對 5 題' },
   safe:    { mark: '安', name: '全員平安', how: '帶隊友出戰，沒有人倒下就贏' },
-  foes:    { mark: '探', name: '森林偵探', how: '四種對手都遇到過' },
+  foes:    { mark: '探', name: '森林偵探', how: '五種對手都遇到過' },
   heroes:  { mark: '聚', name: '甲蟲大集合', how: '四種甲蟲都變身成功' },
   cards:   { mark: '卡', name: '小卡收藏家', how: '四張進化小卡都掃過' },
-  home:    { mark: '守', name: '家園守護者', how: '四種對手都擋下來，守住一輪' },
+  home:    { mark: '守', name: '家園守護者', how: '五種對手都擋下來，守住一輪' },
   stars:   { mark: '星', name: '滿天星', how: '每一關都拿到 3 顆星' },
   level5:  { mark: '長', name: '快快長大', how: '一隻甲蟲升到 5 級' },
   level10: { mark: '王', name: '甲蟲王者', how: '一隻甲蟲升到 10 級' },
@@ -99,7 +104,7 @@ export function heroStat(id, card, all, xp) {
 // lost：同一關連輸幾次，對手就悄悄放輕鬆一點
 export function foeStat(wave, lap, team, lost = 0) {
   const B = FOES[WAVES[wave]], k = Math.min(8, lap), t = team - 1;
-  return { hp: Math.round((B.hp * (1 + t * .22) + k * 16) * (1 - Math.min(3, lost) * .08)), force: 1.8 * (1 + t * .4) + k * .05, honest: Math.max(.42, [.85, .75, .65, .46][wave] - k * .05), pull: [.32, .38, .44, .5][wave] + k * .015 };
+  return { hp: Math.round((B.hp * (1 + t * .22) + k * 16) * (1 - Math.min(3, lost) * .08)), force: 1.8 * (1 + t * .4) + k * .05, honest: Math.max(.42, [.85, .75, .65, .55, .46][wave] - k * .05), pull: [.32, .38, .44, .47, .5][wave] + k * .015 };
 }
 
 // a[0] 是正確答案，畫面上會自動打亂

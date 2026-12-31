@@ -22,7 +22,7 @@ try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } ca
   save.cards = arr(save.cards); save.seen = arr(save.seen); for (const k in save.own) if (!save.seen.includes(k)) save.seen.push(k);
   if (!Number.isInteger(save.wave) || !WAVES[save.wave]) save.wave = 0;
   save.wins = int(save.wins, 0, 1e6); save.saved = int(save.saved, 0, 999); save.mute = !!save.mute;
-  const xp = obj(save.xp), n = obj(save.n), st = arr(save.stars); save.xp = {}; save.n = {};
+  const xp = obj(save.xp), n = obj(save.n), st = arr(save.stars); if (st.length === 4) st.splice(3, 0, 0); save.xp = {}; save.n = {};
   for (const k in BEETLES) save.xp[k] = int(xp[k], 0, XPMAX);
   for (const k of ['row', 'tug', 'aim', 'special', 'lost']) save.n[k] = int(n[k], 0, 1e6);
   save.stars = WAVES.map((_, i) => int(st[i], 0, 3)); save.medals = [...new Set(arr(save.medals).filter(k => typeof k === 'string' && Object.hasOwn(MEDALS, k)))]; save.tips = arr(save.tips).filter(k => typeof k === 'string').slice(0, 40);
@@ -52,7 +52,7 @@ const halt = () => { tweens.clear(); S.slow = 1; S.punch = S.shake = 0; fx.clear
 function pedestal(id, dark) {
   place('log'); ambience('forest'); const foe = FOES[id], b = foe ? foeOf(id) : beetle(id), h = new THREE.Group(), off = foe ? foe.mid || 0 : (2 - BEETLES[id].reach - 1) * .5;
   b.position.set(0, 0, off); b.rotation.set(0, 0, 0); h.add(b); h.rotation.y = .65; put(h);
-  look({ w: foe ? 5.1 * (foe.zoom || foe.big || 1) : BEETLES[id].reach + 2.1, h: 3.3 * (foe?.big || 1), e: .42, a: 0, ty: .55, free: true });
+  look({ w: foe ? 5.1 * (foe.zoom || foe.big || 1) : BEETLES[id].reach + 2.1, h: 3.3 * (foe?.big || 1), e: .42, a: 0, ty: foe?.ty || .55, free: true });
   if (!foe) b.userData.mEly.emissiveIntensity = 0;
   b.traverse(o => { if (o.isMesh) { o.userData.m ||= o.material; o.material = dark ? shade : o.userData.m; } });
   S.tick = dt => { h.rotation.y = .65 + Math.sin(S.clock * .35) * .9; (foe ? poseFoe : poseBeetle)(b, S.clock); };
@@ -177,7 +177,7 @@ async function battle() {
   if (!save.seen.includes(foeId)) { save.seen.push(foeId); store(); }
 
   place('log'); ambience('forest'); music(B.boss ? 'boss' : 'battle'); const g = new THREE.Group(), fb = bare(foeOf(foeId)); fb.rotation.set(0, -Math.PI / 2, 0); g.add(fb);
-  const foe = { g, b: fb, dir: -1, x: B.reach + .4, p: {}, c: { ants: 0, spider: .6, centipede: .1, hornet: .8 }[foeId], sink: { spider: .3, centipede: .1, hornet: .02 }[foeId] }, hum = v => { if (LOOPS.includes(foeId)) loop(foeId, v); };
+  const foe = { g, b: fb, dir: -1, x: B.reach + .4, p: {}, c: { ants: 0, spider: .6, centipede: .1, mantis: .7, hornet: .8 }[foeId], sink: { spider: .3, centipede: .1, mantis: .12, hornet: .02 }[foeId] }, hum = v => { if (LOOPS.includes(foeId)) loop(foeId, v); };
   html(`<div class="hud"><div><span id="mename"></span><b><i></i></b><em class="gauge" role="img" aria-label="必殺量表"><i></i></em></div><div>${B.name}<b><i></i></b></div></div><div id="say"></div><section class="panel fight"><p class="tell"></p><div class="moves"></div><button class="quit" id="quit">先離開，下次再戰</button></section>`);
   on('#quit', home);
   const bars = ui.querySelectorAll('.hud b'), gb = ui.querySelector('.gauge'), say = $('#say'), panel = ui.querySelector('.panel'), tell = ui.querySelector('.tell'), mv = ui.querySelector('.moves');
@@ -207,7 +207,7 @@ async function battle() {
   };
 
   g.visible = true; g.scale.setScalar(1); g.position.x = foe.x * 1.9; mv.inert = true; enter(team.shift());
-  const aim = ease => { const wide = innerWidth > innerHeight * .9; look({ w: wide ? 11 : 6.8, h: wide ? 3.6 * (B.big || 1) : 4.1, e: .42, a: wide ? -.2 : -1.2, tx: 0, ty: wide && B.big ? .95 : .7, free: false, ...(ease ? { ease } : {}) }); };
+  const aim = ease => { const wide = innerWidth > innerHeight * .9; look({ w: wide ? 11 : 6.8, h: wide ? 3.6 * (B.big || 1) : 4.1, e: .42, a: wide ? -.2 : -1.2, tx: 0, ty: wide && B.big ? B.ty || .95 : B.ty ? 1 : .7, free: false, ...(ease ? { ease } : {}) }); };
   aim(); S.reaim = () => aim();
   if (globalThis.__test) __test.st = () => ({ me, foe, hp, max, honest: F.honest, gauge, round, wave, team: team.length, clock: S.clock, slow: S.slow, fill: v => { gauge = v; draw(); } });
   // 翻滾時以身體中心為軸（c 是中心高度），翻過來背才不會陷進樹皮
@@ -254,7 +254,7 @@ async function battle() {
   save.n.lost = won ? 0 : save.n.lost + 1;
   if (won) { save.stars[wave] = Math.max(save.stars[wave], got); save.wins++; save.wave++; if (save.wave >= WAVES.length) { save.wave = 0; save.saved++; last4 = true; } if (calmWin && team.length) medal('safe'); }
   store(); html(`<div id="say"></div><section class="panel"><div class="head"><h1>${last4 ? '家園守住了！' : won ? '守護成功！' : '差一點！'}</h1>${won ? stars(got) : ''}</div>
-    <div class="grow"><b>${BEETLES[me1].name}</b>${lvBar(me1)}<b>+${ex}</b></div>${last4 ? `<p>四種對手都擋下來了，這是你第 ${save.saved} 次守住森林。下一輪對手會更強！</p>` : !won ? '<p>輸了也會長大，再試一次會更厲害！</p>' : first('stars') ? '<p>體力剩越多、隊友都平安，星星就越多。</p>' : trail()}
+    <div class="grow"><b>${BEETLES[me1].name}</b>${lvBar(me1)}<b>+${ex}</b></div>${last4 ? `<p>五種對手都擋下來了，這是你第 ${save.saved} 次守住森林。下一輪對手會更強！</p>` : !won ? '<p>輸了也會長大，再試一次會更厲害！</p>' : first('stars') ? '<p>體力剩越多、隊友都平安，星星就越多。</p>' : trail()}
     <p><b>${B.name}其實不是壞蛋：</b>${pick(B.facts)}</p>
     <button class="go" id="again">${last4 ? '挑戰下一輪' : won ? `下一關：${FOES[WAVES[save.wave]].name}` : '再試一次'}</button><div class="row"><button class="alt" id="see">看牠的圖鑑</button><button class="alt" id="hm">回首頁</button></div></section>`);
   on('#again', battle); on('#see', () => dex(foeId)); on('#hm', home);
@@ -343,11 +343,11 @@ async function battle() {
       await anim(.5, t => { foe.p.walk = 1; F3.x = mix(f0, m0 + 1.7, t); }); panel.classList.remove('cine'); fx.impact(V(m0 + .5), { power: .5, dir: -1, kind: 'hold' });
       ok = await tug(F.pull * .95, false, { a: M.name, b: M.tip, tip: '掙脫牠！', to: (f, v) => f === me ? m0 : m0 + 1.7 + v * .4 }); F3.x = m0 + 1.8;
     } else {                                                                  // 跳蛛撲過來、大黃蜂從高處俯衝
-      const fly = foeId === 'hornet', P = V(m0 + .4, .8); let go = false;
+      const fly = foeId === 'hornet', cut = foeId === 'mantis', P = V(m0 + .4, .8); let go = false;
       if (first('dodge')) S.slow = .6;
       ok = await ring(1.15, P, c => {
-        const w = Math.min(1, c / .6), t = clamp((c - .72) / .43, 0, 1), top = fly ? 2.3 * Math.sin(w * Math.PI / 2) : 0; foe.p.crouch = fly ? 0 : w * (1 - t); foe.p.nod = fly ? t * .5 : 0;
-        F3.set(mix(f0 + w * .7, m0 + reach(me) * .9, t * t), mix(top, .5, t * t) + (fly ? 0 : Math.sin(t * Math.PI) * 2), 0); if (t > 0 && !go) { go = true; snd('dash', { pan: .4 }); }
+        const w = Math.min(1, c / .6), t = clamp((c - .72) / .43, 0, 1), top = fly ? 2.3 * Math.sin(w * Math.PI / 2) : 0; foe.p.crouch = fly || cut ? 0 : w * (1 - t); foe.p.nod = cut ? (t > 0 ? t * 1.4 : -w) : fly ? t * .5 : 0;
+        F3.set(mix(f0 + w * .7, m0 + reach(me) * .9, t * t), mix(top, cut ? 0 : .5, t * t) + (fly || cut ? 0 : Math.sin(t * Math.PI) * 2), 0); if (t > 0 && !go) { go = true; snd('dash', { pan: .4 }); }
       });
       S.slow = 1; const x1 = F3.x, y1 = F3.y;
       if (ok && !fly) { snd('miss'); await anim(.4, t => { const z = t * 1.9; me.g.position.set(m0 + t * .3, Math.sin(t * Math.PI) * .7 + Math.sqrt(7.29 - z * z) - 2.7, z); me.g.rotation.x = Math.asin(z / 2.7); F3.set(x1 - t * 1.1, y1 * (1 - t), 0); foe.g.rotation.z = Math.sin(t * Math.PI) * .5; }); fx.dust(V(F3.x, .1)); snd('land'); }

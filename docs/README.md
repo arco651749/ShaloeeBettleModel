@@ -28,7 +28,7 @@
 | `forest.js`、`cave.js` | 兩個場景：森林倒木、土裡的蛹室 |
 | `post.js`、`env.js` | 景深、光暈、調色，以及森林環境光 |
 | `fx.js` | 火花、木屑、塵土等特效 |
-| `beetles.js`、`brood.js`、`foes.js`、`tools.js` | 四隻主角、幼蟲與蛹、四種對手的 3D 模型，和共用的造型工具 |
+| `beetles.js`、`brood.js`、`foes.js`、`tools.js` | 四隻主角、幼蟲與蛹、五種對手的 3D 模型，和共用的造型工具 |
 
 進度存在玩家自己的手機瀏覽器裡，不會上傳任何資料。
 
