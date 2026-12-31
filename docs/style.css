@@ -64,11 +64,12 @@ h1,h2,p{margin:0}h1,h2{line-height:1.2;font-weight:900}
 /* 問答、圖鑑 */
 .opts{display:grid;gap:9px}.opts button{background:#f1dfb8;text-align:left}
 .opts .ok{background:#cfe3ae}.opts .no{background:#f3c3b4}
-.pick{display:flex;gap:8px;overflow-x:auto;padding:4px 0 6px;scrollbar-width:none}
+.pick{display:flex;gap:8px;overflow-x:auto;min-height:54px;padding:4px 0 6px;scrollbar-width:none}
 .pick button{flex:none;background:#f1dfb8;min-height:44px;padding:6px 14px}.pick .on{background:var(--ink);color:#fff}
 .facts{margin:0;padding-left:1.2em}
 .dex{max-height:56vh;overflow-y:auto}
-@media(max-height:640px){.dex{max-height:62vh}.panel{padding-block:12px;gap:8px}}
+@media(max-height:700px){.dex{max-height:71vh;gap:8px}.dex .pick{min-height:44px;padding:0}}
+@media(max-height:640px){.panel{padding-block:12px;gap:8px}}
 @media(max-height:480px){.panel{max-height:calc(100vh - 110px);overflow-y:auto;padding-block:8px;gap:6px}.opts{grid-template-columns:repeat(3,minmax(0,1fr))}.moves svg{display:none}.panel h1{font-size:22px}.panel h2{font-size:18px}.home{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important;animation-iteration-count:1!important}}
 #say{margin:1.5vh 0 auto;display:grid}
