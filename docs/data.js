@@ -17,9 +17,9 @@ export const ORDER = ['larva', 'prepupa', 'pupa', 'adult'];
 
 export const BEETLES = {
   kabuto:   { name: '獨角仙', latin: 'Trypoxylus dichotomus', home: '台灣', reach: 2.15, hp: 100, pow: { ram: 26, lift: 33, hold: 24 }, 
-    facts: ['只有雄蟲有角，雌蟲沒有。', '從卵到成蟲死亡大約一年，成蟲在野外通常只活一到三個月。', '用刷子一樣的嘴巴舔樹液，不會咬人吸血。'] },
+    facts: ['只有雄蟲有角，雌蟲沒有。', '從卵到成蟲死亡大約一年，成蟲在野外通常只活一、兩個月。', '用刷子一樣的嘴巴舔樹液，不會咬人吸血。'] },
   titanus:  { name: '扁鍬形蟲', latin: 'Dorcus titanus', home: '台灣', reach: 2.4, hp: 104, pow: { ram: 25, lift: 25, hold: 33 }, 
-    facts: ['頭上的「夾子」不是角，是長得很大的大顎。', '雄蟲約 2.5 到 7 公分，在台灣平地就找得到。', '身體很扁，可以躲進樹縫和樹洞。'] },
+    facts: ['頭上的「夾子」不是角，是長得很大的大顎。', '雄蟲約 3 到 7 公分，在台灣平地就找得到。', '身體很扁，可以躲進樹縫和樹洞。'] },
   siva:     { name: '鬼豔鍬形蟲', latin: 'Odontolabis siva', home: '台灣', reach: 2.65, hp: 98, pow: { ram: 32, lift: 24, hold: 30 },
     facts: ['大型的鍬形蟲，雄蟲最長可以到 9 公分左右。', '同樣是雄蟲，大顎卻有長有短，分成三種牙型。', '夏天的 7、8 月最多，晚上會飛向燈光，也會來吃樹液。'] },
   hercules: { name: '長戟大兜蟲', latin: 'Dynastes hercules', home: '中南美洲', reach: 2.95, hp: 108, pow: { ram: 32, lift: 31, hold: 24 }, 
@@ -42,7 +42,7 @@ export const FOES = {
     tell: { ram: ['蜈蚣縮起身體，像彈簧一樣要往前衝'], lift: ['蜈蚣把頭壓低，想鑽到你下面'], hold: ['蜈蚣所有的腳都扣進樹皮'] } },
   mantis:    { name: '魔花螳螂', latin: 'Idolomantis diabolica', kind: '昆蟲，6 隻腳', reach: 2.6, big: 1.75, zoom: 1.15, ty: 1.55, hp: 225, pow: { ram: 28, lift: 26, hold: 32 },
     intro: '像一朵花突然張開！魔花螳螂擋住去路！',
-    facts: ['牠是世界上最大型的螳螂之一，雌蟲大約 13 公分長。', '遇到危險時，牠會舉起前腳，露出鮮豔的顏色，把敵人嚇跑。', '收起前腳時，牠看起來像花和葉子，等飛過來的蟲靠近再抓。', '牠住在非洲東部。外國昆蟲不可以在台灣放生，會影響本土昆蟲。'],
+    facts: ['牠是世界上最大型的螳螂之一，雌蟲可以長到大約 13 公分。', '遇到危險時，牠會舉起前腳，露出鮮豔的顏色，想把敵人嚇跑。', '牠是會模仿花的螳螂，安靜等蟲靠近，再伸出前腳抓住。', '牠住在非洲東部。外國昆蟲不可以在台灣放生，會影響本土昆蟲。'],
     tell: { ram: ['螳螂身體往前傾，準備揮出前腳'], lift: ['螳螂壓低身體，鐮刀往下面伸'], hold: ['螳螂把前腳收在胸前，等著抓住你'] } },
   hornet:    { name: '大黃蜂', latin: 'Vespa mandarinia', kind: '昆蟲，6 隻腳', boss: true, reach: 2.55, big: 1.6, zoom: 1.4, hp: 240, pow: { ram: 33, lift: 30, hold: 27 },
     intro: '最強的對手！大黃蜂也想獨占樹液！',
@@ -54,8 +54,8 @@ export const WAVES = ['ants', 'spider', 'centipede', 'mantis', 'hornet'];
 // 必殺技：名字，加一句真實行為
 export const SPECIALS = {
   kabuto:   { name: '犄角過肩摔', real: '真的獨角仙會把長角伸到對手肚子下，整隻撬起來甩出去' },
-  titanus:  { name: '鐵顎緊鎖', real: '真的扁鍬形蟲大顎又粗又壯，夾住就不輕易放開' },
-  siva:     { name: '長牙勾摔', real: '真的鬼豔鍬形蟲會用又長又彎的大顎，勾住對手抬離樹幹' },
+  titanus:  { name: '鐵顎緊鎖', real: '真的雄扁鍬形蟲會張開大顎威嚇，再用大顎夾對手' },
+  siva:     { name: '長牙大剪刀', real: '真的鬼豔鍬形蟲打架時，會用又長又彎的大顎夾住對手' },
   hercules: { name: '雙角夾擊', real: '真的長戟大兜蟲會用上下兩支角，像夾子一樣把對手夾起來' },
 };
 
@@ -64,8 +64,8 @@ export const TRICKS = {
   ants:      { name: '爬滿全身！', tip: '點螞蟻，把牠們撥下去', real: '真的螞蟻會一大群爬上去，用數量對付大塊頭', win: '全部撥下去了！', lose: '好癢好癢！', hurt: 7, back: 16, n: 5, sec: 4 },
   spider:    { name: '飛撲！', tip: '圈圈疊在一起時點一下，躲開牠', real: '真的跳蛛會先看準距離，再一口氣撲過去', win: '躲開了！', lose: '被撲到了！', hurt: 26, back: 18 },
   centipede: { name: '全身纏繞！', tip: '一直點按鈕，掙脫牠', real: '真的蜈蚣會用好多隻腳抱住獵物', win: '掙脫了！', lose: '纏得好緊！', hurt: 26, back: 20 },
-  mantis:    { name: '鐮刀快斬！', tip: '圈圈疊在一起時點一下，躲開牠', real: '真的螳螂出手抓蟲，比眨眼還快', win: '躲開了！', lose: '被抓到了！', hurt: 29, back: 24 },
-  hornet:    { name: '高空俯衝！', tip: '圈圈疊在一起時點一下，反擊牠', real: '真的大黃蜂會從空中衝下來，趕走靠近的蟲', win: '反擊成功！', lose: '被撞到了！', hurt: 32, back: 28 },
+  mantis:    { name: '鐮刀快斬！', tip: '圈圈疊在一起時點一下，躲開牠', real: '真的螳螂出手抓蟲，最快不到 0.1 秒', win: '躲開了！', lose: '被抓到了！', hurt: 29, back: 24 },
+  hornet:    { name: '高空俯衝！', tip: '圈圈疊在一起時點一下，反擊牠', real: '真的大黃蜂很強勢，會在樹液旁趕走別的蟲', win: '反擊成功！', lose: '被撞到了！', hurt: 32, back: 28 },
 };
 
 // 獎章：mark 是獎章上的字，how 是拿到的方法

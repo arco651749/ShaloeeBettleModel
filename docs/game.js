@@ -191,11 +191,11 @@ async function battle() {
     mv.innerHTML = Object.entries(MOVES).map(([k, m]) => `<button data-v="${k}" style="background:${m.color}" class="${H.pow[k] === best ? 'fav' : ''}">${ICON[k]}${m.name}<small>贏${MOVES[m.beats].name}</small>${H.pow[k] === best ? '<em>拿手</em>' : ''}</button>`).join('') + `<button data-v="special" class="special" hidden>必殺技！<b>${SPECIALS[id].name}</b></button>`; draw();
   }
   const reach = f => (f === me ? A : B).reach, at = f => -f.dir * reach(f) * .82;
-  const rest = d => { const s = [me, foe].map(f => ({ f, p: f.g.position.clone(), r: f.g.rotation.clone(), k: f.g.scale.x })); return anim(d, t => s.forEach(({ f, p, r, k }) => { const e = t * t * (3 - 2 * t), far = Math.abs(f.x - p.x); f.g.position.set(mix(p.x, f.x, e), p.y * (1 - e) + (far > reach(f) * 1.6 && f.g.visible ? Math.sin(t * Math.PI) * 2.2 : 0), p.z * (1 - e)); f.g.rotation.set(r.x * (1 - e), r.y * (1 - e), r.z * (1 - e)); f.g.scale.setScalar(mix(k, 1, e)); f.p.walk = t < 1 && far > .05 ? 1 : 0; f.p.crouch = f.p.nod = f.p.open = 0; })); };
+  const rest = d => { const s = [me, foe].map(f => ({ f, p: f.g.position.clone(), r: f.g.rotation.clone(), k: f.g.scale.x })); return anim(d, t => s.forEach(({ f, p, r, k }) => { const e = t * t * (3 - 2 * t), far = Math.abs(f.x - p.x); f.g.position.set(mix(p.x, f.x, e), p.y * (1 - e) + (far > reach(f) * 1.6 && f.g.visible ? Math.sin(t * Math.PI) * 2.2 : 0), p.z * (1 - e)); f.g.rotation.set(r.x * (1 - e), r.y * (1 - e), r.z * (1 - e)); f.g.scale.setScalar(mix(k, 1, e)); f.p.walk = t < 1 && far > .05 ? 1 : 0; f.p.crouch = f.p.nod = f.p.open = f.p.jaw = 0; })); };
   // 翻過樹幹側邊掉下去，不會穿過樹
   const fall = async (L, w) => {
     const p = L.g.position, r = L.g.rotation, x0 = p.x, z0 = p.z, d = Math.sign(x0 - w.g.position.x) || -L.dir, ants = L === foe && foeId === 'ants', side = z0 < -.1 ? -1 : 1, D = ants ? 2.1 : 1.6, a0 = Math.asin(Math.min(.8, Math.abs(z0) / (2.7 + L.c))), spin = foeId === 'spider' && L === foe ? .8 : 1.7; let gone = false;
-    w.p.crouch = w.p.nod = 0; L.p.crouch = L.p.nod = L.p.open = 0; L.p.walk = ants ? 0 : 1;
+    w.p.crouch = w.p.nod = 0; L.p.crouch = L.p.nod = L.p.open = 0; w.p.jaw = 0; L.p.jaw = .3; L.p.walk = ants ? 0 : 1;
     // 鏡頭轉到側前方、往下帶，看得到整隻翻下去
     const wide = innerWidth > innerHeight * .9; panel.classList.add('cine'); look({ w: wide ? 11 : 8, h: wide ? 5.4 : 6.4, e: .3, a: wide ? -.3 : -.62, tx: clamp(x0 + d * .3, -4, 4), ty: -.7, ease: .1 }); await wait(.25);
     await anim(D, t => {
@@ -273,7 +273,7 @@ async function battle() {
   }
   // 兩邊先退後蓄力，再衝向對方撞在一起
   async function charge(mm, fm) {
-    for (const [f, m] of [[me, mm], [foe, fm]]) { f.p.walk = m === 'hold' ? 0 : 1; f.p.crouch = m === 'hold' ? 1 : m === 'lift' ? .9 : .3; f.p.nod = 0; }
+    for (const [f, m] of [[me, mm], [foe, fm]]) { f.p.walk = m === 'hold' ? 0 : 1; f.p.crouch = m === 'hold' ? 1 : m === 'lift' ? .9 : .3; f.p.nod = 0; f.p.jaw = m === 'hold' ? 1 : m === 'lift' ? .8 : -.5; }
     const s = [me, foe].map(f => [f, f.g.position.x, at(f)]), C = V(0, .7); let dash = false, hit = false; hum(.7);
     if (first('ring')) { S.slow = .5; shout('看準時機！', '圈圈疊在一起時，點一下'); }                          // 第一次放慢教學
     const good = await ring(.8, C, c => {
@@ -288,6 +288,7 @@ async function battle() {
   // 出招成功：w 打中 l
   async function strike(w, l, m, good) {
     const d = w.dir, wx = w.g.position.x, lx = l.g.position.x;
+    w.p.jaw = m === 'ram' ? -.5 : .3;                                         // 鍬形蟲：大顎夾住
     if (m === 'lift') {
       await anim(.22, t => { w.p.nod = -.5 * t; }); snd('lift', { pan: -d * .3 }); fx.impact(V(0, .5), { power: .8, dir: d, kind: 'lift' }); if (good && w === me) { snd('crit'); fx.impact(V(d * .5, .9), { power: 1.3, dir: d, kind: 'crit' }); }
       await anim(.75, t => { w.p.crouch = 0; w.p.nod = Math.min(1.3, t * 6) * (1 - t * .5); l.g.position.x = lx + d * t * 1.5; l.g.position.y = Math.sin(t * Math.PI) * 2.1; l.g.rotation.z = -d * t * Math.PI * 2; });
@@ -310,29 +311,36 @@ async function battle() {
     const id = fought.at(-1), sp = SPECIALS[id], hero = () => V(me.g.position.x, .8), d = Math.round(Math.max(...Object.values(H.pow)) * RULE.special * boost); let x0 = me.g.position.x;
     gauge = 0; draw(); boost = 1; save.n.special++; store(); panel.classList.add('cine'); tell.textContent = sp.real; me.p.nod = foe.p.nod = foe.p.crouch = 0;
     shout(sp.name, '', 'crit'); snd('charge'); snd('wingopen', { delay: .3 }); loop('wings', .7); fx.charge(hero, true);
-    look({ w: 5, h: 3.4, a: -.55, e: .2, tx: me.x + .3, ty: .75, ease: .1 }); S.slow = .35;
+    look({ w: 5, h: 3.4, a: -.55, e: .2, tx: me.x + .3, ty: .75, ease: .1 }); S.slow = .35; const jaws = id === 'titanus' || id === 'siva'; if (jaws) { me.p.jaw = 1; look({ w: 5, h: 3.6, a: -1.05, e: .8, tx: me.x + 1, ty: .5, ease: .1 }); }
     await real(.95, t => { me.p.open = Math.min(1, t * 2.2); me.p.crouch = t; me.g.position.x = x0 - .4 * t; });
-    fx.charge(hero, false); S.slow = 1; aim(.12); shout(''); snd('dash'); snd('special'); fx.trail(hero, true, '#ffd76a'); x0 = me.g.position.x; const f0 = foe.g.position.x, x1 = at(foe), C = V(0, .7);
-    await anim(.24, t => { me.p.walk = 1; me.p.crouch = 1 - t; me.p.open = 1 - t * .55; me.g.position.x = mix(x0, at(me), t * t); foe.g.position.x = mix(f0, x1, t); });
-    me.p.walk = 0; S.shake = .3; fx.impact(C, { power: .9, dir: 1, kind: 'hit' }); const F3 = foe.g.position, R3 = foe.g.rotation;
+    fx.charge(hero, false); S.slow = 1; jaws ? look({ w: 6, h: 4.4, a: -1.0, e: .85, tx: .1, ty: .5, ease: .14 }) : aim(.12); shout(''); snd('dash'); snd('special'); fx.trail(hero, true, '#ffd76a'); x0 = me.g.position.x; const f0 = foe.g.position.x, x1 = at(foe), C = V(0, .7);
+    await anim(.24, t => { me.p.walk = 1; me.p.crouch = 1 - t; me.p.open = jaws ? 1 - t : 1 - t * .55; if (jaws) { me.p.nod = (foeId === 'ants' || foeId === 'centipede' ? .1 : .5) * t; foe.p.crouch = { centipede: 1.7, mantis: .72 }[foeId] || 1; } me.g.position.x = mix(x0, at(me), t * t); foe.g.position.x = mix(f0, x1, t); });
+    me.p.walk = 0; S.shake = .3; if (!jaws) fx.impact(C, { power: .9, dir: 1, kind: 'hit' }); const F3 = foe.g.position, R3 = foe.g.rotation;
+    // 大顎喀一聲夾上
+    const grip = { ants: .14, spider: .5, centipede: .26, mantis: .42, hornet: .46 }[foeId], bite = at(me) + .55, long = foeId === 'centipede', near = foeId === 'mantis' ? .95 : foeId === 'hornet' ? .35 : .2;
+    const snap = k => { me.p.jaw = grip; me.p.open = 0; snd('clash', { power: k }); snd('grab', { power: k }); fx.impact(V(me.g.position.x + reach(me) * .8, .6), { power: k * .45, dir: 1, kind: 'hold' }); S.shake = .15 + k * .15; };
+    // 衝到底：對手的頭進到兩支大顎中間
+    const drive = async X => { const a = me.g.position.x; await anim(.13, t => { me.g.position.x = mix(a, bite, t); F3.x = mix(x1, X, t); }); };
     if (id === 'kabuto') {                                                    // 長角伸到肚子下，往後甩過肩
       await anim(.12, t => { me.p.nod = -.6 * t; }); snd('lift');
       await anim(.2, t => { me.p.nod = mix(-.6, 1.2, t); F3.set(mix(x1, .6, t), 1.5 * t, 0); R3.z = -.8 * t; }); S.slow = .45; look({ a: -.9, e: .3, ease: .06 });
       await anim(.52, t => { me.p.nod = 1.3 - t * .4; F3.set(mix(.6, me.x - 2.1, t), mix(1.5, 0, t * t) + Math.sin(t * Math.PI) * 1.9, 0); R3.z = mix(-.8, -Math.PI, t); });
-    } else if (id === 'titanus') {                                            // 夾住不放，用力三次，翻過去壓在樹皮上
-      for (let i = 0; i < 3; i++) { snd('grab', { power: .7 + i * .15 }); await anim(.15, t => { const k = Math.sin(t * Math.PI); me.p.nod = .5 * k; foe.g.scale.setScalar(1 - .06 * k); F3.x = x1 + Math.sin(t * 25) * .05; }); fx.impact(C, { power: .5 + i * .15, dir: 1, kind: 'hold' }); S.shake = .15 + i * .06; }
-      S.slow = .6; await anim(.34, t => { const e = Math.sin(t * Math.PI / 2); me.p.nod = 1.2 * e; F3.set(x1 - .3 * e, 2 * e, 0); R3.z = -Math.PI * .8 * e; }); S.slow = 1;
-      await anim(.15, t => { me.p.nod = 1.2 - 2 * t; F3.set(x1 - .3 + .9 * t, 2 * (1 - t * t), 0); R3.z = -Math.PI * (.8 + .2 * t); });
-    } else if (id === 'siva') {                                               // 長牙勾住，左右甩兩下，整隻拋出去
-      snd('grab'); await anim(.56, t => { const k = Math.sin(t * Math.PI * 4); F3.set(x1, .3 * Math.min(1, t * 4), k * .9); R3.y = k * .5; me.g.rotation.y = -k * .3; me.p.nod = .4; if (Math.abs(k) > .97) S.shake = .15; });
-      snd('lift'); S.slow = .6; await anim(.5, t => { me.p.nod = 1.3 * (1 - t * .5); F3.set(x1 + t * 2.3, .3 * (1 - t) + Math.sin(t * Math.PI) * 2.5, 0); R3.set(0, 0, -t * Math.PI * 3); });
+    } else if (id === 'titanus') {                                            // 大顎夾住不放：越夾越緊三次，再扭身把對手翻倒
+      const X = x1 - near; await drive(X); snap(1.1); S.slow = .4; await anim(.12, () => {}); S.slow = 1;
+      for (let i = 0; i < 3; i++) { me.p.jaw = grip + .2; await anim(.13, () => {}); snap(.7 + i * .25); await anim(.2, t => { const k = Math.sin(t * Math.PI); foe.g.scale.set(1 - .05 * k, 1 + .03 * k, 1 - .13 * k); F3.set(X + Math.sin(t * 40) * .05, .06 * k, 0); R3.y = Math.sin(t * 31) * .07; me.g.position.x = bite + .08 * k; me.p.jaw = grip - .1 * k; }); }
+      foe.g.scale.setScalar(1); R3.y = 0; S.slow = .6; snd('dash');
+      await anim(.4, t => { const e = t * t * (3 - 2 * t); me.g.rotation.z = -.16 * Math.sin(t * Math.PI); me.g.rotation.y = -.45 * Math.sin(t * Math.PI); me.p.jaw = t > .5 ? .95 : grip; F3.set(X + 1.1 * e, .85 * Math.sin(t * Math.PI), .5 * Math.sin(t * Math.PI)); if (long) R3.x = Math.PI * e; else R3.z = -Math.PI * e; }); S.slow = 1;
+    } else if (id === 'siva') {                                               // 長長的大顎像剪刀：剪住，左右甩兩下，順勢甩出去
+      const X = x1 - near; await drive(X); snap(1.2); S.slow = .4; await anim(.12, t => { foe.g.scale.z = 1 - .12 * Math.sin(t * Math.PI); }); S.slow = 1; foe.g.scale.setScalar(1);
+      await anim(.8, t => { const k = Math.sin(t * Math.PI * 4) * (.7 + .3 * t); me.g.rotation.y = -k * .42; F3.set(X - Math.abs(k) * .25, .16 * Math.min(1, t * 5), k * 1.15); R3.y = -k * .5; if (Math.abs(k) > .9 && S.shake < .1) { S.shake = .2; snd('grab', { power: .6 }); } });
+      S.slow = .6; snd('dash'); await anim(.48, t => { me.p.jaw = t > .2 ? 1 : grip; me.g.rotation.y = .4 * Math.sin(t * Math.PI); F3.set(X + t * 2.4, .16 * (1 - t) + Math.sin(t * Math.PI) * 1.15, 0); long ? R3.set(t * Math.PI, 0, 0) : R3.set(0, t * Math.PI * 2, -t * Math.PI); });
     } else {                                                                  // 上下兩支角夾住，舉高，再往下砸
       snd('grab'); await anim(.26, t => { const e = Math.sin(t * Math.PI / 2); me.p.nod = 1.1 * e; F3.set(x1 - .5 * e, 2.1 * e, 0); R3.z = -.5 * e; });
       S.slow = .4; look({ e: .2, ease: .06 }); await anim(.2, t => { F3.x = x1 - .5 + Math.sin(t * 60) * .06; }); S.slow = 1;
       await anim(.17, t => { me.p.nod = 1.1 - 2 * t; F3.set(x1 - .5 + 1.5 * t, 2.1 * (1 - t * t), 0); R3.z = mix(-.5, -Math.PI, t); });
     }
     F3.y = 0; fx.trail(hero, false); loop('wings', 0); snd('wood', { power: 1 }); snd('hit', { power: 1 }); S.shake = .6; S.punch = 1; buzz([40, 40, 80]); const P = V(F3.x, .3); fx.impact(P, { power: 1.6, dir: 1, kind: 'special' }); fx.dust(P); fx.leaves(16);
-    hp.foe -= d; draw(); S.slow = .3; await real(.2); S.slow = 1; aim(.1); shout(`${sp.name}！`, `大成功　-${d}`, 'crit'); me.p.nod = me.p.crouch = me.p.open = 0; panel.classList.remove('cine');
+    hp.foe -= d; draw(); S.slow = .3; await real(.2); S.slow = 1; aim(.1); shout(`${sp.name}！`, `大成功　-${d}`, 'crit'); me.p.nod = me.p.crouch = me.p.open = me.p.jaw = foe.p.crouch = 0; me.g.rotation.set(0, 0, 0); panel.classList.remove('cine');
   }
   // 對手絕招：每場一次。撥螞蟻、躲飛撲、掙脫纏繞、反擊俯衝，沿用圈圈和連打
   async function trick() {

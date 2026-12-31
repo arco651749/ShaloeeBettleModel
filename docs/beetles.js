@@ -365,15 +365,27 @@ export function makeBeetle(id) {
     [mHead, (x, y, z) => [0, 1 - .75 * smooth(tz, tz + .8, z), dim(.35, c.hz - .1, c.hz + (stag ? .02 : 0), z)]]]);      // 刻點往角與大顎尖端漸漸磨平；零件接縫處最暗
   body.traverse(m => { if (!m.isMesh || !(m.material === mBody || m.material === mLeg || m.material === mEly || m.material === mEye)) return; let x = 0, y = 0, z = 0; for (let q = m; q !== body; q = q.parent) { x += q.position.x; y += q.position.y; z += q.position.z; } shade(m.geometry, BL, x, y, z, c.dust, EX.get(m)); });
 
-  root.userData = { id, body, head, ely, wings, legs, mEly, y: c.y };
+  // 鍬形蟲的大顎會開合：頭是一整塊，另存一份「張到最開」的形狀，兩邊各繞著顎根轉開
+  if (stag) {
+    const g = mHead.geometry, p = g.attributes.position, n = g.attributes.normal, P = new Float32Array(p.count * 3), N = new Float32Array(p.count * 3), W = siva ? .49 : .61;                      // 從夾緊算起，扁鍬每邊約 40 度、鬼豔約 33 度。沒有查到實測值，待專家確認
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), z = p.getZ(i), s = x < 0 ? -1 : 1, w = smooth(.27, .5, z) * Math.max(smooth(.14, .24, Math.abs(x)), smooth(.5, .58, z)); if (!w) continue;
+      const a = s * W * w, C0 = Math.cos(a) - 1, S0 = Math.sin(a), X = x - s * .3, Z = z - .28, nx = n.getX(i), nz = n.getZ(i);
+      P[i * 3] = X * C0 + Z * S0; P[i * 3 + 2] = Z * C0 - X * S0; N[i * 3] = nx * C0 + nz * S0; N[i * 3 + 2] = nz * C0 - nx * S0;
+    }
+    g.morphTargetsRelative = true; g.morphAttributes.position = [new THREE.BufferAttribute(P, 3)]; g.morphAttributes.normal = [new THREE.BufferAttribute(N, 3)]; mHead.updateMorphTargets();
+  }
+  root.userData = { id, body, head, ely, wings, legs, mEly, y: c.y, jaws: stag && mHead, jaw: 0, jt: 0 };
   return root;
 }
 // 倒木是半徑 2.7 的圓柱，離中線越遠地面越低，樹皮稜線約高出 .085；ground 可換成別的地形
 const LOG = 2.7, onLog = (x, z) => Math.sqrt(Math.max(.5, LOG * LOG - Math.min(z * z, 4))) - LOG + .085;
 const eu = new THREE.Euler(), q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), pt = V(), base = V(), ax = V(), mw = new THREE.Matrix4();
 // 姿勢更新：walk 0~1 走路、open 0~1 展翅、crouch 壓低、nod 頭角上挑
-export function poseBeetle(b, t, { walk = 0, open = 0, crouch = 0, nod = 0, ground = onLog } = {}) {
-  const u = b.userData; let bob = Math.sin(t * 2) * .008 - crouch * .1 + walk * .015 * Math.sin(t * 26), pitch = crouch * .1 - nod * .35;
+export function poseBeetle(b, t, { walk = 0, open = 0, crouch = 0, nod = 0, jaw = 0, ground = onLog } = {}) {
+  // jaw：1 張到最開、0 平常、-1 夾到底
+  const u = b.userData; if (u.jaws) { u.jaw += (jaw + Math.sin(t * 1.1) * .03 + .05 - u.jaw) * (1 - Math.exp(-Math.min(.1, Math.max(0, t - u.jt)) * 22)); u.jt = t; u.jaws.morphTargetInfluences[0] = u.jaw < 0 ? u.jaw * .16 : u.jaw; }
+  let bob = Math.sin(t * 2) * .008 - crouch * .1 + walk * .015 * Math.sin(t * 26), pitch = crouch * .1 - nod * .35;
   u.body.rotation.x = pitch;
   u.head.rotation.x = Math.sin(t * 1.3) * .03 + crouch * .16 - nod * .3;
   b.updateWorldMatrix(true, false); mw.copy(b.matrixWorld); const m = mw.elements, plant = ground && m[5] > .6 ? Math.max(0, 1 - Math.max(0, m[13]) * 2.5) : 0;      // 被挑飛、翻倒時腳就放鬆
