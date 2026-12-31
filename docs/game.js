@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three.module.min.js';
 import { poseBeetle } from './beetles.js';
 import { poseFoe } from './foes.js';
-import { tumble, EDGE } from './tools.js';
+import { tumble, EDGE, solid } from './tools.js';
 import { S, tweens, anim, wait, beetle, foeOf, bare, model, put, place, look, size, run, cam, fx } from './stage.js';
 import { setMuted, snd, ambience, music, loop } from './sound.js';
 import { DEMO, MOVES, STAGES, ORDER, BEETLES, FOES, WAVES, QUIZ, SPECIALS, TRICKS, MEDALS, RULE, LEVELS, XPMAX, level, xpGain, heroStat, foeStat } from './data.js';
@@ -177,7 +177,7 @@ async function battle() {
   if (!save.seen.includes(foeId)) { save.seen.push(foeId); store(); }
 
   place('log'); ambience('forest'); music(B.boss ? 'boss' : 'battle'); const g = new THREE.Group(), fb = bare(foeOf(foeId)); fb.rotation.set(0, -Math.PI / 2, 0); g.add(fb);
-  const foe = { g, b: fb, dir: -1, x: B.reach + .4, p: {}, c: { ants: 0, spider: 1, centipede: .6, hornet: 1 }[foeId] }, hum = v => { if (LOOPS.includes(foeId)) loop(foeId, v); };
+  const foe = { g, b: fb, dir: -1, x: B.reach + .4, p: {}, c: { ants: 0, spider: .6, centipede: .1, hornet: .8 }[foeId], sink: { spider: .3, centipede: .1, hornet: .02 }[foeId] }, hum = v => { if (LOOPS.includes(foeId)) loop(foeId, v); };
   html(`<div class="hud"><div><span id="mename"></span><b><i></i></b><em class="gauge" role="img" aria-label="必殺量表"><i></i></em></div><div>${B.name}<b><i></i></b></div></div><div id="say"></div><section class="panel fight"><p class="tell"></p><div class="moves"></div><button class="quit" id="quit">先離開，下次再戰</button></section>`);
   on('#quit', home);
   const bars = ui.querySelectorAll('.hud b'), gb = ui.querySelector('.gauge'), say = $('#say'), panel = ui.querySelector('.panel'), tell = ui.querySelector('.tell'), mv = ui.querySelector('.moves');
@@ -186,7 +186,7 @@ async function battle() {
   const shout = (a, b = '', c = '') => { say.innerHTML = a ? `<div class="shout ${c}">${a}${b ? `<small>${b}</small>` : ''}</div>` : ''; };
   function enter(id) {
     fought.push(id); A = BEETLES[id]; H = heroStat(id, save.own[id], all, save.xp[id]); const b = bare(beetle(id)), h = new THREE.Group(); b.rotation.set(0, Math.PI / 2, 0); b.userData.mEly.emissiveIntensity = 0; h.add(b);
-    hp.me = max.me = H.hp; me = { g: h, b, dir: 1, x: -A.reach - .4, p: {}, c: .5 }; h.position.x = me.x * 1.8; put(h, g);
+    hp.me = max.me = H.hp; me = { g: h, b, dir: 1, x: -A.reach - .4, p: {}, c: .5, sink: .2 }; h.position.x = me.x * 1.8; put(h, g);
     const best = Math.max(...Object.values(H.pow)); $('#mename').textContent = A.name;
     mv.innerHTML = Object.entries(MOVES).map(([k, m]) => `<button data-v="${k}" style="background:${m.color}" class="${H.pow[k] === best ? 'fav' : ''}">${ICON[k]}${m.name}<small>贏${MOVES[m.beats].name}</small>${H.pow[k] === best ? '<em>拿手</em>' : ''}</button>`).join('') + `<button data-v="special" class="special" hidden>必殺技！<b>${SPECIALS[id].name}</b></button>`; draw();
   }
@@ -201,7 +201,7 @@ async function battle() {
     await anim(D, t => {
       const s = Math.max(.001, t * D); if (!gone && s > EDGE) { gone = true; snd('wood', { power: .6 }); fx.chips(V(p.x, -1.1, side * 2.3), { power: .7, dir: d }); fx.leaves(5); }
       if (ants) { L.p.over = s; return; }
-      const o = tumble(s, L.c, a0, spin); p.set(x0 + d * Math.min(1, s) * .8, o.y - L.c, side * o.z); r.x = side * o.roll;
+      L.p.over = s; const o = tumble(s, L.c, a0, spin); p.set(x0 + d * Math.min(1, s) * .8, o.y - L.c, side * o.z); r.x = side * o.roll;
     });
     L.g.visible = false; L.p.walk = 0; panel.classList.remove('cine'); aim(.09);
   };
@@ -211,8 +211,8 @@ async function battle() {
   aim(); S.reaim = () => aim();
   if (globalThis.__test) __test.st = () => ({ me, foe, hp, max, honest: F.honest, gauge, round, wave, team: team.length, clock: S.clock, slow: S.slow, fill: v => { gauge = v; draw(); } });
   // 翻滾時以身體中心為軸（c 是中心高度），翻過來背才不會陷進樹皮
-  const pv = new THREE.Vector3(), pq = new THREE.Quaternion(), pivot = f => f.b.position.set(0, -f.c, 0).add(pv.set(0, f.c, 0).applyQuaternion(pq.copy(f.g.quaternion).invert()));
-  S.tick = () => { pivot(me); pivot(foe); poseBeetle(me.b, S.clock, me.p); poseFoe(fb, S.clock + 1, foe.p); };
+  const pv = new THREE.Vector3(), pq = new THREE.Quaternion(), pivot = f => f.b.position.set(0, -f.c, 0).add(pv.set(0, f.c, 0).applyQuaternion(pq.copy(f.g.quaternion).invert())), keep = f => { const o = (f.solid ||= solid(f.b))(f.g, f.c, f.sink); if (o) f.b.position.add(o.applyQuaternion(pq.copy(f.g.quaternion).invert())); };
+  S.tick = () => { pivot(me); pivot(foe); foe.g.updateMatrixWorld(true); poseBeetle(me.b, S.clock, me.p); poseFoe(fb, S.clock + 1, foe.p); if (me.g.visible) keep(me); if (foe.g.visible && foeId !== 'ants') keep(foe); };
   snd(foeId); hum(.35); shout(B.boss ? '魔王出現！' : '保護家園！', B.intro); tell.textContent = '看對手的動作，選能贏牠的招式'; await rest(1.2); await wait(1);
   // 回合結尾：有人倒下就換隊友接力；分出勝負傳回 true
   const over = async () => {

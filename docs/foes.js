@@ -222,7 +222,7 @@ function ants() {
     if (Math.abs(t - last) > 1) for (const a of team) { a.x = R(-1.5, 1.5); a.z = R(-3.6, .6) ; a.mode = ''; }          // 剛登場：從後面陸續湧上來
     // 被打飛時整群不一起翻：抵消外層的旋轉和高度，改由每隻自己決定飛多高、怎麼滾
     const box = root.parent, hy = box ? box.position.y : 0; yq.copy(root.quaternion); zq.setFromAxisAngle(ax.set(0, 0, 1), box ? -box.rotation.z : 0);
-    pack.quaternion.copy(yq).invert().multiply(zq).multiply(yq); pack.position.set(0, -hy, 0).applyQuaternion(zq).applyQuaternion(yq.invert());
+    pack.quaternion.copy(yq).invert().multiply(zq).multiply(yq); pack.position.set(0, -hy, 0).applyQuaternion(zq).applyQuaternion(yq.invert()); pack.updateWorldMatrix(true, false);
     const dt = Math.min(.05, Math.max(0, t - last)), e = pack.matrixWorld.elements, mode = walk > .5 ? 'rush' : crouch > .9 ? 'low' : crouch > .5 ? 'clump' : nod > .1 ? 'line' : 'mill'; last = t;
     for (const a of team) {
       if (a.next !== mode) { a.next = mode; a.think = a.react * (mode === 'rush' ? .25 : .8); }
@@ -235,10 +235,10 @@ function ants() {
     }
     for (const a of team) for (const c of team) if (c.i > a.i) { const dx = c.x - a.x || .01, dz = c.z - a.z, d = Math.hypot(dx, dz), m = .36 * (a.s + c.s); if (d < m) { const f = (m - d) / d * Math.min(.5, dt * 7); a.x -= dx * f; a.z -= dz * f; c.x += dx * f; c.z += dz * f; } }
     for (const a of team) {
-      let w = e[2] * a.x + e[10] * a.z; const past = w - Math.max(-1.75, Math.min(1.75, w)); a.x -= past * e[2]; a.z -= past * e[10]; w -= past;                      // 不走出樹幹邊緣
-      a.g.position.set(a.x, -drop(pack, a.x, a.z), a.z); a.g.quaternion.setFromAxisAngle(ax.set(e[0], 0, e[8]).normalize(), Math.asin(w / 2.7)).multiply(q.setFromAxisAngle(Y, a.yaw));
+      let w = e[14] + e[2] * a.x + e[10] * a.z; const past = w - Math.max(-1.75, Math.min(1.75, w)); a.x -= past * e[2]; a.z -= past * e[10]; w -= past;                      // 不走出樹幹邊緣
+      a.g.position.set(a.x, Math.sqrt(7.29 - w * w) - 2.7, a.z); a.g.quaternion.setFromAxisAngle(ax.set(e[0], 0, e[8]).normalize(), Math.asin(w / 2.7)).multiply(q.setFromAxisAngle(Y, a.yaw));
       if (Math.abs(hy) < .02) { a.fly = Math.random() < .4 ? 0 : R(.4, 1.5); a.spin = R(-2.6, 2.6); a.out = R(-.6, .6); }
-      else { const f = hy > 0 ? hy * a.fly : hy * (.6 + a.react * .6); a.g.position.y += f; a.g.position.x += f * a.out; a.g.quaternion.multiply(q.setFromAxisAngle(X, f * a.spin)); }
+      else { const f = hy > 0 ? hy * a.fly : hy * (.6 + a.react * .6); a.g.position.y += f + .6 * a.s * Math.min(1, Math.abs(f * a.spin) * 1.2); a.g.position.x += f * a.out; a.g.quaternion.multiply(q.setFromAxisAngle(X, f * a.spin)); }
       if (over) {                                                              // 打輸了：各自從離自己近的一側，先後翻下樹
         if (a.w0 == null) { a.w0 = w; a.edge = Math.sign(w) || 1; }
         const o = tumble(Math.max(0, over - a.react * .5), 0, Math.asin(Math.min(1, Math.abs(a.w0) / 2.7)), 1 + a.react), k = a.x * e[0] + a.z * e[8], z = a.edge * o.z;
@@ -298,12 +298,13 @@ function centipede() {
   });
   put(H, ao(mottle(merge(parts), .16, 11), [[0, -.1, 0, .17, .5], [.27, -.1, .06, .09, .5], [-.27, -.1, .06, .09, .5]], .35), chitin({ scale: [11, 11, 11], bump: .16, grain: .7, roughness: .36, glow: .12, specularColor: '#ffd2a6' }));
   let last = 0, ph = .7, w = 0; const P = Array.from({ length: N + 2 }, () => new THREE.Vector3());
-  return { root, pose(t, { walk, crouch, nod }) {
+  return { root, pose(t, { walk, crouch, nod, over = 0 }) {
     const dt = Math.min(.05, Math.max(0, t - last)); last = t; w += (walk - w) * Math.min(1, dt * 8); ph += dt * (w * 7 + .35);
     // 身體沿弧線等距排列，整條彎成 S 形
+    const uy = root.matrixWorld.elements[5], lift = over ? Math.max(0, 1 - over * 3) : Math.min(1, Math.max(0, (uy - .55) / .4));      // 被翻倒時頭放平，才不會插進樹裡
     let x = 0, z = 0, sx = 0; const A = .5 - w * .16;
-    for (let i = 0; i < N + 2; i++) { const a = A * Math.sin(i * .4 - ph) * Math.min(1, .35 + i / 8), up = Math.max(0, 1 - i / 9) ** 1.6 * (1.15 + nod * .4 - crouch * .6 + Math.sin(t * 1.1) * .05); P[i].set(x, .25 + up, z); sx += x; x -= Math.sin(a) * GAP; z -= Math.cos(a) * GAP; }
-    const cx = sx / (N + 2), cz = 1; for (const p of P) { p.x -= cx; p.z += cz; p.y -= drop(root, p.x * S, p.z * S) / S; }
+    for (let i = 0; i < N + 2; i++) { const a = A * Math.sin(i * .4 - ph) * Math.min(1, .35 + i / 8), up = Math.max(0, 1 - i / 9) ** 1.6 * (1.15 + nod * .4 - crouch * .6 + Math.sin(t * 1.1) * .05) * lift; P[i].set(x, .25 + up, z); sx += x; x -= Math.sin(a) * GAP; z -= Math.cos(a) * GAP; }
+    const cx = sx / (N + 2), cz = 1; for (const p of P) { p.x -= cx; p.z += cz; p.y -= drop(root, p.x * S, p.z * S) / S * uy; }
     const aim = (o, p, q) => { o.position.copy(p); const dx = q.x - p.x, dy = q.y - p.y, dz = q.z - p.z; o.rotation.set(-Math.atan2(dy, Math.hypot(dx, dz)), Math.atan2(dx, dz), 0, 'YXZ'); };
     aim(H, P[0], P[0].clone().multiplyScalar(2).sub(P[1])); H.rotation.x = H.rotation.x * .15 + .12 + crouch * .08; H.rotation.y += Math.sin(t * 1.5) * .1;
     seg.forEach((s, i) => { aim(s.g, P[i + 1], P[i]); s.legs.forEach((l, j) => { const k = ph * 2.4 - i * .75 + j * 2.6, sg = j ? -1 : 1; if (i === N - 1) l.rotation.y = -sg * (.05 + Math.sin(t * 1.3 + j) * .06); else { l.rotation.y = Math.sin(k) * (.1 + w * .3) - sg * .12; l.rotation.z = sg * Math.max(0, sg * Math.cos(k)) * .2 * w; } });

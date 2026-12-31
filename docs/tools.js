@@ -244,3 +244,29 @@ export function tumble(s, c, a0 = 0, spin = 1) {
   const R0 = 2.7 + c, u = Math.min(1, s / EDGE), a = a0 + (1.05 - a0) * u * u, r = R0 + Math.sin(u * Math.PI) * .15, t = Math.max(0, s - EDGE);
   return { y: Math.cos(a) * r - 2.7 + 1.1 * t - 6.5 * t * t, z: Math.sin(a) * r + 3 * t, roll: a + spin * (1.3 * t + 1.6 * t ** 3) };
 }
+
+// 不穿模：找出模型每個零件最外側的點，每格檢查有沒有陷進圓木，有就沿樹幹半徑方向往外推
+const DIRS = []; for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) for (const z of [-1, 0, 1]) if (x || y || z) DIRS.push([x, y, z]);
+const extremes = g => g.userData.ext ||= (() => {
+  const p = g.attributes.position, best = DIRS.map(() => [-1e9, 0]);
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); DIRS.forEach((d, k) => { const v = d[0] * x + d[1] * y + d[2] * z; if (v > best[k][0]) best[k] = [v, i]; }); }
+  return [...new Set(best.map(b => b[1]))].map(i => new THREE.Vector3().fromBufferAttribute(p, i));
+})();
+export function solid(root) {
+  const parts = [], seen = new Set(), M = new THREE.Matrix4(), v = new THREE.Vector3(), up = new THREE.Vector3(), q = new THREE.Quaternion();
+  root.traverse(o => { if (!o.isMesh || o.userData.soft) return; const key = o.geometry.uuid + o.parent.uuid + o.position.toArray(); if (seen.has(key)) return; seen.add(key); parts.push([o, extremes(o.geometry)]); });
+  const shown = o => { for (; o && o !== root; o = o.parent) if (!o.visible) return false; return true; };
+  // c：身體中心離腳底多高。站著時腳爪可以抓進樹皮一點點，翻倒時就要整隻在外面
+  return (g, c, sink) => {
+    g.updateMatrixWorld(true); q.copy(g.quaternion); up.set(0, 1, 0).applyQuaternion(q);
+    const cy = g.position.y + c + 2.7, cz = g.position.z, l = Math.hypot(cy, cz) || 1, ny = cy / l, nz = cz / l, k = Math.min(1, Math.max(0, (.97 - up.y * ny - up.z * nz) / .3)), R = 2.77 - (.07 + sink) * (1 - k * k * (3 - 2 * k)); let s = 0;
+    for (const [o, pts] of parts) {
+      if (!shown(o)) continue;
+      for (let i = 0, n = o.isInstancedMesh ? o.count : 1; i < n; i++) {
+        if (o.isInstancedMesh) { o.getMatrixAt(i, M); M.premultiply(o.matrixWorld); } else M.copy(o.matrixWorld);
+        for (const p of pts) { v.copy(p).applyMatrix4(M); const y = v.y + 2.7, r2 = y * y + v.z * v.z; if (r2 < R * R) { const b = y * ny + v.z * nz; s = Math.max(s, Math.sqrt(b * b - r2 + R * R) - b); } }
+      }
+    }
+    return s ? up.set(0, ny * s, nz * s) : null;
+  };
+}
