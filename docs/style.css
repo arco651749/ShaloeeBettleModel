@@ -67,6 +67,7 @@ h1,h2,p{margin:0}h1,h2{line-height:1.2;font-weight:900}
 .opts .ok{background:#cfe3ae}.opts .no{background:#f3c3b4}
 .pick{display:flex;gap:8px;overflow-x:auto;min-height:54px;padding:4px 0 6px;scrollbar-width:none}
 .pick button{flex:none;background:#f1dfb8;min-height:44px;padding:6px 14px}.pick .on{background:var(--ink);color:#fff}
+.todo{border:2px dashed #8a6a45;border-radius:10px;padding:6px 10px;font-size:15px;font-weight:700;color:#3d2114;background:#fffaf0}
 .ice{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%;max-width:340px;margin-inline:auto}.ice button{background:#f1dfb8;min-height:44px;padding:6px 8px}.ice .on{background:var(--ink);color:#fff}
 @media(min-width:620px){.ice{grid-template-columns:repeat(4,minmax(0,1fr));max-width:560px}}
 .facts{margin:0;padding-left:1.2em}

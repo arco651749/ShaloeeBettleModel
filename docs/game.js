@@ -4,7 +4,7 @@ import { poseFoe } from './foes.js';
 import { tumble, EDGE, solid } from './tools.js';
 import { S, tweens, anim, wait, beetle, foeOf, bare, model, put, place, look, size, run, cam, fx } from './stage.js';
 import { setMuted, snd, ambience, music, loop } from './sound.js';
-import { DEMO, MOVES, STAGES, ORDER, BEETLES, FOES, WAVES, QUIZ, SPECIALS, TRICKS, MEDALS, RULE, LEVELS, XPMAX, level, xpGain, heroStat, foeStat } from './data.js';
+import { DEMO, READY, MOVES, STAGES, ORDER, BEETLES, FOES, WAVES, QUIZ, SPECIALS, TRICKS, MEDALS, RULE, LEVELS, XPMAX, level, xpGain, heroStat, foeStat } from './data.js';
 
 const $ = s => document.querySelector(s), ui = $('#ui');
 const gl = $('#gl'), pick = a => a[Math.random() * a.length | 0], clamp = (v, a, b) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t;
@@ -102,18 +102,29 @@ function home() {
   on('.pick button', v => { save.active = v; store(); home(); });
   on('#fight', battle); on('#dex', () => dex(save.active)); on('#cards', start); on('#medals', medals); cheer();
 }
+// 卡片圖：沒指定甲蟲用通用的四張；指定了但還沒有專屬的圖，就畫一張「待補圖」
+const TINT = { larva: '#dfeee0', prepupa: '#f3dcc0', pupa: '#f7e3a8', adult: '#f3cfcf' };
+function cardImg(stage, who) {
+  if (!who) return `img/card-${stage}.webp`;
+  if (READY[who].cards.includes(stage)) return `img/card-${who}-${stage}.webp`;
+  const t = (y, size, txt) => `<text x="145" y="${y}" font-size="${size}">${txt}</text>`;
+  return 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="290" height="440" viewBox="0 0 290 440"><rect width="290" height="440" rx="14" fill="${TINT[stage]}"/><rect x="16" y="16" width="258" height="408" rx="12" fill="#fffaf0" stroke="#8a6a45" stroke-width="5" stroke-dasharray="16 11"/><g fill="#3d2114" font-family="sans-serif" font-weight="700" text-anchor="middle">${t(82, 44, STAGES[stage].name)}<circle cx="145" cy="192" r="68" fill="#f1dfb8"/>${t(224, 92, '?')}${t(322, 56, '待補圖')}${t(384, 36, BEETLES[who].name)}</g></svg>`);
+}
+const cardAlt = (stage, who) => who ? `${BEETLES[who].name}${STAGES[stage].name}卡${READY[who].cards.includes(stage) ? '' : '（待補圖）'}` : `${STAGES[stage].name}卡`;
+const todo = (stage, who) => BEETLES[who] && !READY[who].models.includes(stage) ? `<p class="todo">待補資料：${BEETLES[who].name}的${STAGES[stage].name}。現在先用共用的樣子</p>` : '';
 let ice = null;                                                            // 試玩版選的冰棒（哪一種蟲）
 function start() {
-  halt(); ambience('forest'); S.tick = () => {}; ice ||= Object.keys(BEETLES).find(i => !save.own[i]) || save.active;
+  halt(); ambience('forest'); S.tick = () => {};
   html(`<section class="start"><img class="masc" src="img/mascot.webp" alt="蛹蛹冰棒社吉祥物"><img class="logo" src="img/logo.webp" alt="PUPAE POP 蛹蛹冰棒社">
     <h1>長大後變身，保護家園！</h1>
-    <p>${DEMO ? '蛹蛹會變成真正的甲蟲，守護森林的樹液。試玩版：先選買了哪一種冰，再點一張卡片，就等於掃了 QR Code' : '用手機相機掃描小卡上的 QR Code，蛹蛹就會變成真正的甲蟲'}</p>
+    <p>${DEMO ? '蛹蛹會變成真正的甲蟲，守護森林的樹液。試玩版：選買了哪一種冰，再點一張卡片，就等於掃了 QR Code。沒選就抽一隻' : '用手機相機掃描小卡上的 QR Code，蛹蛹就會變成真正的甲蟲'}</p>
     ${DEMO ? `<div class="ice">${Object.keys(BEETLES).map(i => `<button data-v="${i}" class="${i === ice ? 'on' : ''}">${BEETLES[i].name}</button>`).join('')}</div>` : ''}
-    <div class="cards">${ORDER.map(s => `<button data-v="${s}" aria-label="${STAGES[s].name}卡" ${DEMO ? '' : 'disabled'}><img src="img/card-${s}.webp" alt="" style="${DEMO || save.cards.includes(s) ? '' : 'opacity:.35'}"></button>`).join('')}</div>
+    <div class="cards">${ORDER.map(s => `<button data-v="${s}" aria-label="${cardAlt(s, ice)}" ${DEMO ? '' : 'disabled'}><img src="${cardImg(s, ice)}" alt="" style="${DEMO || save.cards.includes(s) ? '' : 'opacity:.35'}"></button>`).join('')}</div>
     ${fullSet() ? '<p><b>四張集滿了！全套進化加成已啟動</b></p>' : '<p>集滿四張，體力和三招都會加強</p>'}
     ${save.active ? '<button class="alt" id="back">回到我的甲蟲</button>' : ''}</section>`, true);
   on('.cards button', v => summon(v, ice)); on('#back', home);
-  on('.ice button', (v, b) => { ice = v; ui.querySelectorAll('.ice button').forEach(x => x.classList.toggle('on', x === b)); });
+  on('.ice button', (v, b) => { ice = ice === v ? null : v; ui.querySelectorAll('.ice button').forEach(x => x.classList.toggle('on', ice && x === b));
+    ui.querySelectorAll('.cards button').forEach(x => { x.setAttribute('aria-label', cardAlt(x.dataset.v, ice)); x.firstChild.src = cardImg(x.dataset.v, ice); }); });
 }
 
 // ---------- 掃卡 → 進化 ----------
@@ -123,7 +134,7 @@ function summon(stage, who) {                                             // who
   halt(); ambience(null);                                                  // 對戰中掃到新卡：停掉原本的流程
   const pool = Object.keys(BEETLES), fresh = pool.filter(i => !save.own[i]), id = Object.hasOwn(BEETLES, who) ? who : pick(fresh.length ? fresh : pool);       // 沒有的主角優先出現
   setTimeout(() => prebuild([...ORDER.slice(ORDER.indexOf(stage), 3).map(k => () => model(k, id)), () => beetle(id)]), 800);
-  html(`<section class="summon"><button aria-label="召喚"><img src="img/card-${stage}.webp" alt="${STAGES[stage].name}卡"></button><p>點卡片，召喚${who ? BEETLES[id].name : '牠'}！</p></section>`, true); snd('card');
+  html(`<section class="summon"><button aria-label="召喚"><img src="${cardImg(stage, who)}" alt="${cardAlt(stage, who)}"></button><p>點卡片，召喚${who ? BEETLES[id].name : '牠'}！</p></section>`, true); snd('card');
   on('.summon button', async () => {
     ui.querySelector('.summon button').disabled = true;
     ui.querySelector('.summon').classList.add('spin'); snd('evo'); await wait(.95);
@@ -145,7 +156,7 @@ function evolve(now, id, card) {
   };
   html(`<div class="steps">${ORDER.map(k => `<span class="${k === now ? 'on' : ''}">${k === 'adult' ? '成蟲' : STAGES[k].name}</span>`).join('')}</div>
     <button class="tap" aria-label="${s.act}"></button>
-    <section class="panel"><h2>${s.act}</h2><div class="meter"><i style="width:0"></i></div><p>${s.fact}</p></section>`);
+    <section class="panel"><h2>${s.act}</h2><div class="meter"><i style="width:0"></i></div><p>${s.fact}</p>${todo(now, id)}</section>`);
   on('.tap', async () => {
     if (n >= 4) return; n++; kick = 1; snd(FEED[now], { power: .5 + n * .12 }); fx.soil(V(0, -1.4, .6)); ui.querySelector('.meter i').style.width = n * 25 + '%';
     if (n < 4) return; snd('crack', { delay: .25 }); await wait(.6); snd('evo'); const off = await flash(), nx = ORDER[ORDER.indexOf(now) + 1];
@@ -160,7 +171,7 @@ async function reveal(id, card) {
   u.mEly.emissiveIntensity = .85;
   await wait(1.3); await anim(2.6, t => { u.mEly.emissiveIntensity = .85 * (1 - t) ** 1.5; });
   snd('wingopen'); snd('reveal'); loop('wings', .5); fx.sparkle(V(0, 1)); await anim(.5, t => { open = t; });
-  html(`<figure class="before"><img src="img/card-${card}.webp" alt="${STAGES[card].name}卡"><figcaption>小卡裡的牠，變成真甲蟲了！</figcaption></figure><section class="panel"><div><h1>${b.name}</h1><span class="latin">${b.latin}，${b.home}</span></div>
+  html(`<figure class="before"><img src="${cardImg(card, id)}" alt="${cardAlt(card, id)}"><figcaption>小卡裡的牠，變成真甲蟲了！</figcaption></figure><section class="panel"><div><h1>${b.name}</h1><span class="latin">${b.latin}，${b.home}</span></div>
     <p>${had ? '又遇到牠了！這次換上新的卡片加成。' : b.facts[0]}</p><span class="perk">${STAGES[card].name}卡：${STAGES[card].perk}</span><button class="go" id="ok">帶牠出發</button></section>`);
   on('#ok', home); await wait(1.3); loop('wings', 0); await anim(.5, t => { open = 1 - t; });
 }
@@ -420,7 +431,7 @@ function dex(id, stage = 'adult') {
   else { place('cave'); ambience('cave'); const o = model(stage, BEETLES[id] ? id : 'kabuto'); o.scale.setScalar(1); o.rotation.set(0, 0, 0); o.position.set(0, stage === 'pupa' ? .12 : 0, .1); put(o); look({ w: 3.5, h: 3.9, e: .1, a: 0, ty: 0, free: true }); S.tick = () => { const y = o.rotation.y = Math.sin(S.clock * .5) * .5 - (stage === 'pupa' ? 0 : 1.2), k = stage === 'pupa' ? 0 : stage === 'larva' ? .4 : .8; o.position.x = Math.sin(y) * k; }; }
   html(`<div></div><section class="panel dex"><div class="pick">${[...Object.keys(BEETLES), ...WAVES].map(i => `<button data-v="${i}" class="b ${i === id && stage === 'adult' ? 'on' : ''}">${save.seen.includes(i) ? (BEETLES[i] || FOES[i]).name : '還沒遇到'}</button>`).join('')}</div>
     <div class="pick">${ORDER.slice(0, 3).map(s => `<button data-v="${s}" class="s ${s === stage ? 'on' : ''}">${STAGES[s].name}</button>`).join('')}</div>
-    ${stage !== 'adult' ? `<h2>${STAGES[stage].name}</h2><p>${STAGES[stage].fact}</p>` : known ? `<div><h2>${b.name}</h2><span class="latin">${b.latin}，${b.home || b.kind}</span></div><ul class="facts">${b.facts.map(f => `<li>${f}</li>`).join('')}</ul>` : '<h2>這是誰的影子？</h2><p>在對戰中遇到牠，或掃小卡召喚牠，就能看到資料。</p>'}
+    ${stage !== 'adult' ? `<h2>${STAGES[stage].name}</h2><p>${STAGES[stage].fact}</p>${todo(stage, id)}` : known ? `<div><h2>${b.name}</h2><span class="latin">${b.latin}，${b.home || b.kind}</span></div><ul class="facts">${b.facts.map(f => `<li>${f}</li>`).join('')}</ul>` : '<h2>這是誰的影子？</h2><p>在對戰中遇到牠，或掃小卡召喚牠，就能看到資料。</p>'}
     <button class="alt" id="hm">回首頁</button></section>`);
   on('.b', v => dex(v)); on('.s', v => dex(id, v)); on('#hm', home); ui.querySelectorAll('.pick .on').forEach(x => { const p = x.parentNode; p.scrollLeft = x.offsetLeft - p.offsetLeft - 40; });
 }

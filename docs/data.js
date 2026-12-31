@@ -7,6 +7,15 @@ export const MOVES = {
   hold: { name: '抓牢', beats: 'ram',  why: '爪子緊抓樹皮，撞不動，馬上反推', color: '#2c5f9e' },
 };
 // 對手出招前的動作提示
+// ---------- 資料還沒找齊的地方：遊戲會顯示「待補圖／待補資料」 ----------
+// 找到圖後：檔案放 img/card-甲蟲-階段.webp（290×440，例如 img/card-siva-larva.webp），再把階段寫進 cards。
+// 遊戲裡的立體模型照資料做好、確認過以後，把階段寫進 models。
+export const READY = {
+  kabuto:   { cards: [], models: ['pupa', 'adult'] },
+  titanus:  { cards: [], models: ['pupa', 'adult'] },
+  siva:     { cards: [], models: ['pupa', 'adult'] },
+  hercules: { cards: [], models: ['pupa', 'adult'] },
+};
 export const STAGES = {
   larva:   { name: '幼蟲', perk: '體力 +15', hp: 15, fact: '幼蟲住在腐葉土或朽木裡，每天大吃。成蟲長得多大，幾乎就看幼蟲時吃得好不好。', act: '點一點，餵牠吃腐葉土' },
   prepupa: { name: '前蛹', perk: '抓牢 +6', move: 'hold', fact: '幼蟲吃飽後會做一個光滑的小房間，叫「蛹室」。舊皮裡面，蛹的身體正在成形。', act: '點一點，幫牠把蛹室壓牢' },
