@@ -24,7 +24,7 @@ export async function makeForest(renderer) {
   const hAt = (u, v) => { u = (u - Math.floor(u)) * D - .5; v = (1 - (v - Math.floor(v))) * D - .5; const i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, P = (x, y) => hd[(((y + D) % D) * D + (x + D) % D) * 4]; return ((P(i, j) * (1 - a) + P(i + 1, j) * a) * (1 - b) + (P(i, j + 1) * (1 - a) + P(i + 1, j + 1) * a) * b) / 255; };
   const uvOf = (x, a) => [a * R / TILE + .31, x / TILE + .18], rAt = (x, a) => R + clamp((hAt(...uvOf(x, a)) - .6) * .5, -.2, .055) + (vn(x * .55 + 3, a * 1.7) - .5) * .05;
   const at = (x, a, up = 0, v = new THREE.Vector3()) => { const r = rAt(x, a) + up; return v.set(x, Math.cos(a) * r - R + .03, Math.sin(a) * r); };
-  const group = new THREE.Group(), sunV = { value: new THREE.Vector3(3, 8, 4).normalize() };
+  const lod = [], group = new THREE.Group(), sunV = { value: new THREE.Vector3(3, 8, 4).normalize() };
 
   // 倒木
   {
@@ -34,7 +34,10 @@ export async function makeForest(renderer) {
     const g = new THREE.BufferGeometry(); for (const [n, d, s] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2], ['mk', mk, 2]]) g.setAttribute(n, new THREE.BufferAttribute(d, s)); 
     // 三角形要朝外
     { const A = new THREE.Vector3(...pos.subarray(idx[0] * 3, idx[0] * 3 + 3)), B = new THREE.Vector3(...pos.subarray(idx[1] * 3, idx[1] * 3 + 3)), C = new THREE.Vector3(...pos.subarray(idx[2] * 3, idx[2] * 3 + 3)), n = B.sub(A).cross(C.sub(A)); if (n.y * nor[1] + n.z * nor[2] < 0) for (let i = 0; i < idx.length; i += 3) { const t = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = t; } }
-    g.setIndex(new THREE.BufferAttribute(idx, 1));
+    g.setIndex(new THREE.BufferAttribute(idx, 1)); const fine = g.index;
+    // 省電用的粗網格：隔一格取一點，三角形剩四分之一
+    const few = new Uint32Array(NX * NA / 4 * 6), flip = idx[1] < idx[2]; k = 0; for (let i = 0; i < NX; i += 2) for (let j = 0; j < NA; j += 2) { const a = i * (NA + 1) + j, b = a + 2 * (NA + 1), q = [a, b, a + 2, a + 2, b, b + 2]; if (flip) [q[1], q[2], q[4], q[5]] = [q[2], q[1], q[5], q[4]]; few.set(q, k); k += 6; }
+    const coarse = new THREE.BufferAttribute(few, 1);
     const m = new THREE.MeshStandardMaterial({ map, roughness: 1, envMapIntensity: .85 });
     m.onBeforeCompile = s => {
       s.uniforms.pack = pack;
@@ -51,6 +54,7 @@ export async function makeForest(renderer) {
         .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= gAo; reflectedLight.indirectSpecular *= gAo * mix(.55, 1., gWet); reflectedLight.directSpecular *= gAo;');
     };
     const log = new THREE.Mesh(g, m); log.receiveShadow = log.castShadow = true; group.add(log);
+    lod.push(l => { log.castShadow = l < 2; g.setIndex(l < 2 ? fine : coarse); });
   }
   // 讓薄的東西（苔蘚、葉子、菇）透光，背面也不會變黑
   const soft = (m, thru, o = {}) => { m.onBeforeCompile = s => { s.uniforms.sunV = sunV; s.fragmentShader = 'uniform vec3 sunV;\n' + s.fragmentShader.replace('#include <normal_fragment_begin>', o.flat ? '#include <normal_fragment_begin>\n normal = normalize(vNormal);' : '#include <normal_fragment_begin>')
@@ -65,7 +69,7 @@ export async function makeForest(renderer) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
     const MAX = 5200, m = new THREE.InstancedMesh(g, soft(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8, side: THREE.DoubleSide, envMapIntensity: .8 }), .5, { flat: 1 }), MAX); let i = 0;
     for (let tries = 0; i < MAX && tries < 90000; tries++) { const x = (rand() + rand() + rand() - 1.5) * 9, a = span(-1.5, 1.5), d = mossAt(x, a); if (rand() > d * d * 1.3) continue; const lane = 1 - sm(.32, .5, Math.abs(a)); lay(m, i, x, a, -.05, rand() * 6.3, span(-.35, .35), span(.13, .25) * (.55 + .45 * d) * (1 - .45 * lane)); m.setColorAt(i, Cc.setHSL(span(.2, .285), span(.5, .78), span(.13, .27))); i++; }
-    m.count = i; m.receiveShadow = true; m.frustumCulled = false; group.add(m); group.userData.moss = m;
+    m.count = i; m.receiveShadow = true; m.frustumCulled = false; group.add(m); lod.push(l => { m.count = Math.min(i, [9e9, 9e9, 3400, 2400, 1500][l]); });
   }
   // 葉子：一張圖兩種葉
   for (const dry of [0, 1]) {
@@ -93,7 +97,7 @@ export async function makeForest(renderer) {
   // 樹液：看得到底下樹皮的琥珀色，越厚越深，邊緣像真的黏液一樣鼓起來
   {
     const NX = 150, NS = 170, x0 = -1.25, x1 = 1.25, s0 = .15, s1 = 2.6, n = (NX + 1) * (NS + 1), pos = new Float32Array(n * 3), uv = new Float32Array(n * 2), tk = new Float32Array(n), idx = [], v = new THREE.Vector3(), T = new Float32Array(n);
-    for (let i = 0; i <= NX; i++) for (let j = 0; j <= NS; j++) { const x = x0 + (x1 - x0) * i / NX, s = s0 + (s1 - s0) * j / NS, f = pool(x, s), k = i * (NS + 1) + j, a = s / R; T[k] = f; const t = f > 0 ? .1 * Math.sqrt(1 - Math.exp(-f * 2.6)) + .03 * Math.min(f, 1.4) : f * .16, r = R - .012 + t + (vn(x * .55 + 3, a * 1.7) - .5) * .05; pos.set([x, Math.cos(a) * r - R + .03, Math.sin(a) * r], k * 3); uv.set(uvOf(x, a), k * 2); tk[k] = f; }
+    for (let i = 0; i <= NX; i++) for (let j = 0; j <= NS; j++) { const x = x0 + (x1 - x0) * i / NX, s = s0 + (s1 - s0) * j / NS, f = pool(x, s), k = i * (NS + 1) + j, a = s / R; T[k] = f; const t = f > 0 ? (.05 + .05 * sm(1.15, 1.5, s)) * Math.sqrt(1 - Math.exp(-f * 2.6)) + .018 * Math.min(f, 1.4) : f * .16, r = R - .014 + t + (vn(x * .55 + 3, a * 1.7) - .5) * .05; pos.set([x, Math.cos(a) * r - R + .03, Math.sin(a) * r], k * 3); uv.set(uvOf(x, a), k * 2); tk[k] = f; }
     for (let i = 0; i < NX; i++) for (let j = 0; j < NS; j++) { const a = i * (NS + 1) + j, b = a + NS + 1; if (Math.max(T[a], T[b], T[a + 1], T[b + 1]) > -.12) idx.push(a, a + 1, b, a + 1, b + 1, b); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('tk', new THREE.BufferAttribute(tk, 1)); g.setIndex(idx); g.computeVertexNormals(); if (g.attributes.normal.getY(idx[0]) < 0) { for (let i = 0; i < idx.length; i += 3) [idx[i + 1], idx[i + 2]] = [idx[i + 2], idx[i + 1]]; g.setIndex(idx); g.computeVertexNormals(); }
     const m = new THREE.MeshPhysicalMaterial({ map, roughness: .07, ior: 1.52, transparent: true, envMapIntensity: 1.15, polygonOffset: true, polygonOffsetFactor: -1 });
@@ -101,18 +105,22 @@ export async function makeForest(renderer) {
       s.vertexShader = 'attribute float tk; varying float vK; varying vec3 vB2;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n vK = tk; vB2 = normalMatrix * vec3(0., position.y + ${(R - .03).toFixed(3)}, position.z);`);
       s.fragmentShader = 'uniform sampler2D pack; uniform vec3 sunV; varying float vK; varying vec3 vB2; vec3 gGlow;\n' + s.fragmentShader
         .replace('#include <map_fragment>', `vec3 nv = normalize(vNormal); vec2 du = vMapUv + nv.xy * .012 * clamp(vK, 0., 1.); vec3 C = texture2D(map, du, 2.5).rgb * mix(.6, 1.3, texture2D(pack, du, 2.).b); float t = max(vK, 0.) * 1.25;
-          vec3 tr = exp(-vec3(.42, 1.5, 6.2) * t); diffuseColor.rgb = C * vec3(1., .82, .6) * tr * mix(.8, 2.1, smoothstep(0., .7, t)) + vec3(.5, .15, .008) * (1. - exp(-t * 1.1)) * .15; gGlow = vec3(1., .37, .025) * (1. - exp(-t * .9)) * exp(-t * .55); diffuseColor.a = smoothstep(.0, .055, vK);`)
+          vec3 tr = exp(-vec3(.42, 1.5, 6.2) * t); diffuseColor.rgb = C * vec3(1., .82, .6) * tr * mix(.8, 2.1, smoothstep(0., .7, t)) + vec3(.5, .15, .008) * (1. - exp(-t * 1.1)) * .15; gGlow = vec3(1., .37, .025) * (1. - exp(-t * .9)) * exp(-t * .55); diffuseColor.a = smoothstep(.0, .025, vK);`)
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n vec3 L = normalize((viewMatrix * vec4(sunV, 0.)).xyz), VV = normalize(vViewPosition); vec3 Bn = normalize(vB2), Lt = normalize(L - Bn * dot(L, Bn)); float ca = clamp(dot(normal, -Lt) * 1.6 + .25, 0., 1.); reflectedLight.directDiffuse += gGlow * (.07 + 1.1 * ca * ca + .16 * pow(1. - max(dot(normal, VV), 0.), 2.));`); };
     const sap = new THREE.Mesh(g, m); sap.receiveShadow = true; sap.renderOrder = 1; group.add(sap);
   }
   // 失焦的森林：照片做的，鏡頭往下看時也能看到樹幹和透光的樹縫
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(45, 32, 20), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, toneMapped: false, uniforms: { t: { value: backT } }, vertexShader: 'varying vec3 d; void main() { d = position; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.); }',
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(45, 32, 20), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms: { t: { value: backT } }, vertexShader: 'varying vec3 d; void main() { d = position; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.); }',
     fragmentShader: `uniform sampler2D t; varying vec3 d; void main() { vec3 n = normalize(d); float u = atan(n.z, n.x) / 6.2831853 + .63, e = degrees(asin(clamp(n.y, -1., 1.))) + 27., v = clamp((e + 20.) / 68., .004, .996);
-      vec2 dx = vec2(dFdx(v), dFdy(v)); vec3 c = textureLod(t, vec2(u, .5 + v * .5), 0.).rgb; c = mix(c / 12.92, pow((c + .055) / 1.055, vec3(2.4)), step(.04045, c)) * exp2(textureLod(t, vec2(u, v * .5), 0.).g * 6.); gl_FragColor = vec4(c * 1.25 * mix(vec3(.8, .86, .72), vec3(1.), smoothstep(-20., 4., e)), 1.); }` })); sky.frustumCulled = false; sky.renderOrder = -10; group.add(sky);
+      vec2 dx = vec2(dFdx(v), dFdy(v)); vec3 c = textureLod(t, vec2(u, .5 + v * .5), 0.).rgb; c = mix(c / 12.92, pow((c + .055) / 1.055, vec3(2.4)), step(.04045, c)) * exp2(textureLod(t, vec2(u, v * .5), 0.).g * 6.); gl_FragColor = vec4(c * 1.25 * mix(vec3(.8, .86, .72), vec3(1.), smoothstep(-20., 4., e)), 1.);
+#include <tonemapping_fragment>
+#include <colorspace_fragment>
+ }` })); sky.frustumCulled = false; sky.renderOrder = -10; group.add(sky);
   // 漂浮的花粉與斜射的光
   const NP = 70, mp = new Float32Array(NP * 3).map((_, i) => [span(-7, 7), span(.2, 4.2), span(-4, 4)][i % 3]), ph = new Float32Array(NP).map(() => rand() * 6.3), mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.BufferAttribute(mp, 3)); mg.setAttribute('ph', new THREE.BufferAttribute(ph, 1));
   const uT = { value: 0 }, uP = { value: 1 }, motes = new THREE.Points(mg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t: uT, px: uP }, vertexShader: 'attribute float ph; uniform float t, px; varying float a; void main() { vec3 p = position + vec3(sin(t * .21 + ph) * .7, sin(t * .33 + ph * 2.) * .35, cos(t * .17 + ph * 3.) * .6); vec4 m = modelViewMatrix * vec4(p, 1.); a = .35 + .65 * pow(.5 + .5 * sin(t * .9 + ph * 5.), 2.); gl_Position = projectionMatrix * m; gl_PointSize = px * (1.5 + 2.2 * fract(ph * 7.)) * 9. / -m.z; }', fragmentShader: 'varying float a; void main() { float r = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(vec3(1.6, 1.25, .62) * a * smoothstep(1., .1, r) * .55, 1.); }' })); motes.frustumCulled = false; group.add(motes);
   const rays = new THREE.Group(); group.add(rays);
   for (let i = 0; i < 5; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { t: uT, k: { value: i * 1.7 } }, vertexShader: 'varying vec2 u; void main() { u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'uniform float t, k; varying vec2 u; void main() { float x = abs(u.x - .5) * 2., a = pow(1. - x, 2.2) * smoothstep(0., .4, u.y) * smoothstep(1., .75, u.y) * (.6 + .4 * sin(t * .23 + k)); gl_FragColor = vec4(vec3(1., .86, .5) * a * .10, 1.); }' })); m.scale.set(span(.7, 1.5), 13, 1); m.position.set(-6 + i * 3.1, 2.4, -3.2 - (i % 2) * 1.4); m.rotation.z = -.36; rays.add(m); }
-  return { group, rays, motes, hAt: rAt, sun: { pos: [3, 8, 4], intensity: 3.7, color: '#ffe6bd' }, env: 1.15, update(t, cam, dpr) { uT.value = t; uP.value = dpr; rays.children.forEach(m => { m.rotation.y = Math.atan2(cam.position.x - m.position.x, cam.position.z - m.position.z); }); } };
+  lod.push(l => { rays.visible = l < 4; });
+  return { group, level(l) { for (const f of lod) f(l); }, sun: { pos: [3, 8, 4], intensity: 3.7, color: '#ffe6bd' }, env: 1.15, update(t, cam, dpr) { uT.value = t; uP.value = dpr; rays.children.forEach(m => { m.rotation.y = Math.atan2(cam.position.x - m.position.x, cam.position.z - m.position.z); }); } };
 }

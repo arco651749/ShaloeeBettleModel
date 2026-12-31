@@ -1,6 +1,6 @@
 // 主角：四種成蟲的 3D 模型與姿勢。頭朝 +Z、腳底 y=0
 import * as THREE from './vendor/three.module.min.js';
-import { V, smooth, shell, blob, geo, tube, add, mir, both, mix, bell, n3, curve, ball, sect, sculpt, paint, merge, shift, fur, R } from './tools.js';
+import { V, smooth, shell, blob, geo, add, mir, both, mix, bell, n3, curve, ball, sect, sculpt, merge, shift, fur, R } from './tools.js';
 
 // ---------- 外殼的微細質感 ----------
 // 兩張可無縫拼接的小貼圖，四種甲蟲共用。RG = 表面斜率、B = 粗糙度、A = 凹處（1 平、0 深）
@@ -34,18 +34,18 @@ let texs; const micro = () => texs ||= (() => {
   }
   // 皺紋：波的零線當作摺痕，摺痕處積一點灰
   const n = 256, A = waves(n, Array.from({ length: 8 }, () => [2, 7, .38])), B = waves(n, Array.from({ length: 7 }, () => [10, 30, .4])), C = waves(n, Array.from({ length: 6 }, () => [2, 7, .4])), W = new Float32Array(n * n), r2 = new Float32Array(n * n), c2 = new Float32Array(n * n);
-  for (let i = 0; i < n * n; i++) { const v = Math.abs(B[i]), k = Math.exp(-v * v * 9); W[i] = A[i] * 1.6 - .8 * k + .3 * v; r2[i] = .5 + .16 * C[i] + .12 * k; c2[i] = 1 - .6 * k; }
+  for (let i = 0; i < n * n; i++) { const v = Math.abs(B[i]), k = Math.exp(-v * v * 9); W[i] = A[i] * .6 - .8 * k + .3 * v; r2[i] = .5 + .11 * C[i] + .12 * k; c2[i] = 1 - .6 * k; }
   return [relief(N, H, ro, ca), relief(n, W, r2, c2)];
 })();
 // 從三個方向投影到表面（側面才不會拉長），同時處理遮蔽、薄邊透光
 // k：[刻點, 皺紋, 粗糙度變化, 凹處變暗]；s：[皺紋 x, y, z, 刻點] 每單位重複幾次，z 比較小就會變成縱紋
-function cuticle(m, { k = [.6, .4, .5, .4], s = [1, 1, 1, 1.7], warm = '#5a2410', ely = false, dust = '#4a3d2c' } = {}) {
-  const [a, b] = micro(), u = { uPit: { value: a }, uWri: { value: b }, uK: { value: new THREE.Vector4(...k) }, uS: { value: new THREE.Vector4(...s) }, uWarm: { value: new THREE.Color(warm) }, uDust: { value: new THREE.Color(dust) } };
+function cuticle(m, { k = [.6, .4, .5, .4], s = [1, 1, 1, 1.7], warm = '#5a2410', ely = false, dust = '#4a3d2c', rim = .12 } = {}) {
+  const [a, b] = micro(), u = { uPit: { value: a }, uWri: { value: b }, uK: { value: new THREE.Vector4(...k) }, uS: { value: new THREE.Vector4(...s) }, uWarm: { value: new THREE.Color(warm) }, uDust: { value: new THREE.Color(dust) }, uRim: { value: rim } };
   m.onBeforeCompile = q => {
     Object.assign(q.uniforms, u);
     q.vertexShader = q.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aX; varying vec4 vAX; varying vec3 vOP; varying vec3 vON;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAX = aX; vOP = position; vON = normal;');
     const put = (at, code) => { q.fragmentShader = q.fragmentShader.replace(at, at + '\n' + code); };
-    put('#include <common>', `uniform sampler2D uPit; uniform sampler2D uWri; uniform vec4 uK; uniform vec4 uS; uniform vec3 uWarm; uniform vec3 uDust; uniform mat3 normalMatrix; varying vec4 vAX; varying vec3 vOP; varying vec3 vON;
+    put('#include <common>', `uniform sampler2D uPit; uniform sampler2D uWri; uniform vec4 uK; uniform vec4 uS; uniform vec3 uWarm; uniform vec3 uDust; uniform float uRim; uniform mat3 normalMatrix; varying vec4 vAX; varying vec3 vOP; varying vec3 vON;
       vec4 cuTri(sampler2D t, vec3 p, vec3 w, out vec3 g) {
         vec4 a = texture2D(t, p.zy), b = texture2D(t, p.xz + .37), c = texture2D(t, p.xy + .71);
         g = 2. * (vec3(0., a.g - .502, a.r - .502) * w.x + vec3(b.r - .502, 0., b.g - .502) * w.y + vec3(c.r - .502, c.g - .502, 0.) * w.z);
@@ -54,7 +54,7 @@ function cuticle(m, { k = [.6, .4, .5, .4], s = [1, 1, 1, 1.7], warm = '#5a2410'
     put('#include <color_fragment>', `vec3 cuW = pow(abs(vON), vec3(5.)); cuW /= cuW.x + cuW.y + cuW.z + 1e-5;
       vec3 cuG, cuH; vec4 cuA = cuTri(uPit, vOP * uS.w, cuW, cuG), cuB = cuTri(uWri, vOP * uS.xyz, cuW, cuH); cuH *= uS.xyz / max(uS.x, max(uS.y, uS.z));
       float cuC = (1. - cuA.a) * vAX.z * .7 + (1. - cuB.a) * .5 * min(1., uK.y * 4.);
-      diffuseColor.rgb = mix(diffuseColor.rgb, uWarm, vAX.y); diffuseColor.rgb *= (1. - uK.w * cuC) * (.9 + .2 * cuB.b);
+      diffuseColor.rgb = mix(diffuseColor.rgb, uWarm, vAX.y); diffuseColor.rgb *= (1. - uK.w * cuC) * (.94 + .12 * cuB.b);
       diffuseColor.rgb = mix(diffuseColor.rgb, uDust, vAX.w * (.35 + .65 * cuC));${ely ? '\nif (!gl_FrontFacing) diffuseColor.rgb = vec3(.17, .075, .028);' : ''}`);
     put('#include <roughnessmap_fragment>', `roughnessFactor = clamp(roughnessFactor * (1. + uK.z * ((cuB.b - .5) * 1.5 + (cuA.b - .46) * 1.2)) + vAX.w * .3, .1, 1.);`);
     put('#include <normal_fragment_maps>', `vec3 cuN = normalize(vON), cuD = cuG * uK.x * vAX.z + cuH * uK.y; cuD -= cuN * dot(cuD, cuN);
@@ -64,9 +64,11 @@ function cuticle(m, { k = [.6, .4, .5, .4], s = [1, 1, 1, 1.7], warm = '#5a2410'
       #endif`);
     if (ely) put('#include <emissivemap_fragment>', `vec3 upV = normalize((viewMatrix * vec4(.35, .85, .4, 0.)).xyz); float lit = dot(normal, upV) * .5 + .5;
       totalEmissiveRadiance *= mix(vec3(.3, .22, .14), vec3(1.), lit * lit) * (.75 + .25 * abs(dot(normal, normalize(vViewPosition)))) * (.35 + .65 * vAX.x);`);
-    put('#include <aomap_fragment>', `float cuO = vAX.x; reflectedLight.indirectDiffuse *= cuO; reflectedLight.directDiffuse *= .6 + .4 * cuO; reflectedLight.indirectSpecular *= cuO; reflectedLight.directSpecular *= .35 + .65 * cuO;
+    // 遮蔽同時壓暗漫射與反光；掠射角補一點柔光，黑色的品種在暗處才有輪廓
+    put('#include <aomap_fragment>', `float cuO = vAX.x, cuQ = min(1., cuO * 1.9); reflectedLight.indirectDiffuse *= cuO; reflectedLight.directDiffuse *= cuQ; reflectedLight.indirectSpecular *= cuO; reflectedLight.directSpecular *= cuQ;
+      reflectedLight.indirectSpecular += radiance * vec3(1., .92, .82) * uRim * cuO * pow(1. - saturate(dot(geometryNormal, geometryViewDir)), 3.);
       #ifdef USE_CLEARCOAT
-      clearcoatSpecularIndirect *= cuO; clearcoatSpecularDirect *= .35 + .65 * cuO;
+      clearcoatSpecularIndirect *= cuO; clearcoatSpecularDirect *= cuQ;
       #endif
       #ifdef USE_SHEEN
       sheenSpecularIndirect *= cuO;
@@ -132,11 +134,12 @@ function hercMap(E) {
   const c = document.createElement('canvas'), w = c.width = 512, h = c.height = 1024, g = c.getContext('2d'), blot = (x, y, r, f, wob = .3) => {
     const a0 = Math.random() * 6, q = Math.random() * 6; g.fillStyle = f; g.beginPath();
     for (let i = 0; i <= 26; i++) { const a = i / 26 * 6.2832, k = r * (1 + wob * (.55 * Math.sin(a * 2 + a0) + .3 * Math.sin(a * 3 + q) + .2 * Math.sin(a * 5 + a0 * 2))); g.lineTo(x + Math.cos(a) * k, y + Math.sin(a) * k * 1.12); } g.fill(); };
-  g.fillStyle = '#7f7136'; g.fillRect(0, 0, w, h);
-  for (let i = 0; i < 900; i++) { const x = Math.random() * w, y = Math.random() * h, r = 14 + Math.random() * 46, q = g.createRadialGradient(x, y, 0, x, y, r), k = ['120,104,44', '92,84,36', '146,126,64', '104,84,34'][i % 4]; q.addColorStop(0, `rgba(${k},.3)`); q.addColorStop(1, `rgba(${k},0)`); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); }
-  for (let i = 0; i < 5000; i++) { g.fillStyle = i % 3 ? 'rgba(50,42,14,.22)' : 'rgba(190,172,106,.16)'; g.fillRect(Math.random() * w, Math.random() * h, 1.6, 2.4); }
+  g.fillStyle = '#7c6e34'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 1000; i++) { const x = Math.random() * w, y = Math.random() * h, r = 14 + Math.random() * 56, q = g.createRadialGradient(x, y, 0, x, y, r), k = ['120,104,44', '84,78,32', '148,128,66', '104,80,32', '96,96,44'][i % 5]; q.addColorStop(0, `rgba(${k},.3)`); q.addColorStop(1, `rgba(${k},0)`); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); }
+  for (let i = 0; i < 260; i++) { const x = Math.random() * w; g.fillStyle = `rgba(${i % 2 ? '58,48,16' : '176,156,90'},${R(.03, .1)})`; g.fillRect(x, Math.random() * h, R(1, 3), R(60, 320)); }          // 縱向的淡紋
+  for (let i = 0; i < 9000; i++) { g.fillStyle = i % 4 ? 'rgba(46,36,12,.26)' : 'rgba(196,178,112,.16)'; g.fillRect(Math.random() * w, Math.random() * h, 1.5, 2.2); }
   const S = w / .8;                                       // 1 單位 = 640 像素
-  for (const [x, u, r] of [[.17, .2, .036], [.36, .27, .028], [.27, .4, .04], [.43, .47, .026], [.13, .52, .022], [.3, .61, .036], [.44, .15, .018], [.2, .73, .028], [.37, .74, .019], [.1, .33, .012], [.25, .11, .014], [.5, .34, .012], [.29, .85, .015], [.4, .6, .01], [.18, .62, .009], [.33, .5, .009]]) { blot(x * S, (1 - (1 - u)) * E.L * S, r * S * 1.12, 'rgba(34,24,8,.45)'); blot(x * S, u * E.L * S, r * S, '#0d0905', .22); }
+  for (const [x, u, r] of [[.17, .2, .036], [.36, .27, .028], [.27, .4, .04], [.43, .47, .026], [.13, .52, .022], [.3, .61, .036], [.44, .15, .018], [.2, .73, .028], [.37, .74, .019], [.1, .33, .012], [.25, .11, .014], [.5, .34, .012], [.29, .85, .015], [.4, .6, .01], [.18, .62, .009], [.33, .5, .009]]) { blot(x * S, u * E.L * S, r * S * 1.45, 'rgba(66,48,16,.22)'); blot(x * S, u * E.L * S, r * S * 1.14, 'rgba(34,24,8,.45)'); blot(x * S, u * E.L * S, r * S, '#0d0905', .22); }
   for (let i = 0; i < 26; i++) blot(R(.05, .6) * S, R(.05, 1.2) * S, R(1.5, 4), 'rgba(16,11,5,.85)');
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.repeat.set(1 / .8, S / h); t.offset.set(0, 1 - E.z0 * S / h); return t;
 }
@@ -159,13 +162,13 @@ let wingTex; const wingMap = () => wingTex ||= (() => {
 // ---------- 各品種 ----------
 // y：身體離地高；e：翅鞘；pr：前胸背板；hz：頭的位置；legs：腿根的 z
 const P = {
-  kabuto: { y: .43, hz: .9, hy: -.02, body: '#1d0b06', tip: '#0d0504', pron: '#2c110a', leg: '#1a0a06', hair: '#a8672a', rough: .5, coat: .3, coatR: .4, spec: '#ffe2c8', warm: '#7a2c10', joint: '#42190a', thin: .5, dust: .3, mic: [.62, .11, .6, .4], ms: [2.1, 2.1, 2.1, 1.7], eic: [.5, .12, .5, .35], es: [3.4, 3.4, .7, 2.1],
+  kabuto: { y: .43, hz: .9, hy: -.02, body: '#1d0b06', tip: '#0d0504', pron: '#34140b', leg: '#1a0a06', hair: '#a8672a', rough: .5, coat: .3, coatR: .4, spec: '#ffe2c8', warm: '#7a2c10', joint: '#42190a', thin: .5, dust: .3, rim: .2, mic: [.62, .11, .6, .4], ms: [2.1, 2.1, 2.1, 1.7], eic: [.5, .12, .5, .35], es: [3.4, 3.4, .7, 2.1],
     e: { z0: .4, L: 1.27, W: .555, H: .375, yb: -.03, ex: 1, ey: .92 }, wing: .4, foot: 1 },
-  titanus: { y: .42, hz: .82, hy: .0, body: '#140e0b', tip: '#0c0807', pron: '#17100d', leg: '#0b0908', hair: '#8a5a24', rough: .56, coat: .2, coatR: .42, spec: '#ffdcbc', si: .72, warm: '#4a2010', joint: '#2a1309', thin: .3, dust: .3, mic: [.7, .1, .4, .4], ms: [2.1, 2.1, 2.1, 1.8], eic: [.7, .22, .5, .4], es: [5, 5, .55, 1.9],
+  titanus: { y: .42, hz: .82, hy: .0, body: '#140e0b', tip: '#0c0807', pron: '#17100d', leg: '#0b0908', hair: '#8a5a24', rough: .56, coat: .2, coatR: .42, spec: '#ffdcbc', si: .9, warm: '#4a2010', joint: '#2a1309', thin: .3, dust: .3, rim: .32, mic: [.7, .1, .4, .4], ms: [2.1, 2.1, 2.1, 1.8], eic: [.7, .28, .5, .45], es: [5, 5, .5, 1.9],
     e: { z0: .3, L: 1.3, W: .525, H: .355, yb: -.03, ex: .95, ey: .84, m: .5, e: 2.2, front: .88 }, wing: .3, foot: 1 },
-  siva: { y: .44, hz: .84, hy: -.01, body: '#0f0b0a', tip: '#080606', pron: '#110c0b', leg: '#0f0b0a', hair: '#8a5a24', rough: .53, coat: .23, coatR: .38, spec: '#ffe0c4', si: .72, warm: '#4a1f10', joint: '#2c130a', thin: .3, dust: .25, mic: [.55, .08, .38, .4], ms: [2.2, 2.2, 2.2, 1.9], eic: [.5, .14, .45, .35], es: [4.4, 4.4, .6, 2.1],
+  siva: { y: .44, hz: .84, hy: -.01, body: '#0f0b0a', tip: '#080606', pron: '#110c0b', leg: '#0f0b0a', hair: '#8a5a24', rough: .53, coat: .23, coatR: .38, spec: '#ffe0c4', si: .9, warm: '#4a1f10', joint: '#2c130a', thin: .3, dust: .25, rim: .32, mic: [.55, .08, .38, .4], ms: [2.2, 2.2, 2.2, 1.9], eic: [.5, .14, .45, .35], es: [4.4, 4.4, .6, 2.1],
     e: { z0: .32, L: 1.3, W: .6, H: .39, yb: -.03, ex: 1, ey: .92, m: .5, e: 2.1, front: .87 }, wing: .4, foot: 1.03 },
-  hercules: { y: .47, hz: .94, hy: -.09, body: '#090706', tip: '#060404', pron: '#0a0807', leg: '#0a0807', hair: '#c98a34', rough: .42, coat: .45, coatR: .3, spec: '#fff0e0', warm: '#5a2410', joint: '#30150a', thin: .25, dust: .16, mic: [.5, .09, .5, .35], ms: [2.2, 2.2, 2.2, 1.9], eic: [.5, .1, .45, .3], es: [2.6, 2.6, 1.1, 2],
+  hercules: { y: .47, hz: .94, hy: -.09, body: '#090706', tip: '#060404', pron: '#0a0807', leg: '#0a0807', hair: '#b57a30', rough: .42, coat: .45, coatR: .3, spec: '#fff0e0', warm: '#5a2410', joint: '#30150a', thin: .25, dust: .16, rim: .2, mic: [.5, .09, .5, .35], ms: [2.2, 2.2, 2.2, 1.9], eic: [.5, .1, .45, .3], es: [2.6, 2.6, 1.1, 2],
     e: { z0: .4, L: 1.3, W: .575, H: .4, yb: -.03, ex: 1, ey: .9 }, wing: .4, foot: 1.04 },
 };
 
@@ -173,8 +176,8 @@ export function makeBeetle(id) {
   const c = P[id], root = new THREE.Group(), body = new THREE.Group(), head = new THREE.Group(), siva = id === 'siva', stag = id === 'titanus' || siva, herc = id === 'hercules', kab = id === 'kabuto';
   root.add(body); body.position.y = c.y; head.position.set(0, c.hy, c.hz); body.add(head);
   const opt = { roughness: c.rough, clearcoat: c.coat, clearcoatRoughness: c.coatR, bumpMap: null, vertexColors: true, specularColor: new THREE.Color(c.spec), specularIntensity: c.si || 1 };
-  const mBody = cuticle(shell('#ffffff', opt), { k: c.mic, s: c.ms, warm: c.warm }), mLeg = cuticle(shell('#ffffff', { ...opt, roughness: c.rough * .95 }), { k: [c.mic[0] * .6, c.mic[1] * 1.2, .5, .4], s: [2.6, 2.6, 2.6, 2.1], warm: c.warm });
-  const mEye = cuticle(new THREE.MeshPhysicalMaterial({ color: '#1a0c06', roughness: .3, clearcoat: .6, clearcoatRoughness: .16, specularIntensity: .6, specularColor: new THREE.Color('#ffc890'), envMapIntensity: .4 }), { k: [.5, 0, .2, .3], s: [1, 1, 1, 9] });      // 複眼：細小的眼面讓反光碎開
+  const mBody = cuticle(shell('#ffffff', opt), { k: c.mic, s: c.ms, warm: c.warm, rim: c.rim }), mLeg = cuticle(shell('#ffffff', { ...opt, roughness: c.rough * .95 }), { k: [c.mic[0] * .6, c.mic[1] * 1.2, .5, .4], s: [2.6, 2.6, 2.6, 2.1], warm: c.warm, rim: c.rim });
+  const mEye = cuticle(new THREE.MeshPhysicalMaterial({ color: '#1a0c06', roughness: .3, clearcoat: .6, clearcoatRoughness: .16, specularIntensity: .6, specularColor: new THREE.Color('#ffc890'), envMapIntensity: .4 }), { k: [.5, 0, .2, .3], s: [1, 1, 1, 9], rim: 0 });      // 複眼：細小的眼面讓反光碎開
   const mHair = new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, roughness: .7, side: THREE.DoubleSide });
   const cB = new THREE.Color(c.body), cP = new THREE.Color(c.pron), cT = new THREE.Color(c.tip), furs = [], hfurs = [], rims = [];
   const E = c.e, zr = E.z0 - E.L;
@@ -182,26 +185,26 @@ export function makeBeetle(id) {
   // 胸、腹：腹節一圈圈，後端露出臀板
   const belly = sculpt([
     sect({ z0: zr + .005, z1: E.z0 + .06, w: u => E.W * .93 * mix(.86, 1, smooth(0, .4, u)), t: u => E.H * mix(.45, .62, u), b: u => mix(.13, .24, smooth(0, .7, u)) * (stag ? .95 : 1), y: () => E.yb - .03, p: 2.2, r0: .55, r1: .2,
-      mod: (x, dy, z) => z < -.05 ? .012 * bell(((z + 9) / .155) % 1, .5, .11) : 0 }),
+      mod: (x, dy, z) => z < -.05 ? .01 * bell(((z + 9) / .155) % 1, .5, .18) : 0 }),
     sect({ z0: -.02, z1: .86, w: () => E.W * .74, t: () => .1, b: () => stag ? .22 : .25, y: () => -.06, p: 2.4, r0: .3, r1: .3 }),
     sect({ z0: E.z0 - .34, z1: E.z0 + .14, w: () => E.W * .74, t: () => E.H * .76, b: () => .2, y: () => E.yb, p: 2.3, r0: .6, r1: .25, k: .07 }),          // 中後胸：填滿前胸與翅鞘之間，露出來的是軟膜
     ...[1, -1].flatMap(s => [[.27, .62], [.27, .17], [.25, -.14]].map(([x, z]) => ball([x * s, -.15, z], [.13, .09, .1], { k: .05 })))],                    // 基節窩
     { h: .028, col: (x, y, z) => { const q = cB.clone(), up = smooth(-.02, .08, y); return z < E.z0 - .3 ? q.lerp(new THREE.Color('#43200f'), .8 * up * (1 - .5 * bell(x, 0, .16))) : q.lerp(new THREE.Color('#2c140a'), .85 * up); } });
-  add(body, belly, mBody);
+  const mBel = add(body, belly, mBody);
   for (let i = 0; i < 200; i++) { const z = R(-.1, .8), s = Math.random() < .5 ? 1 : -1; furs.push([[s * R(.2, E.W * .72), R(-.2, -.1), z], [s * R(.4, 1), -.45, R(-.6, .4)], R(.05, .1), .002]); }
-  for (let i = 0; i < 90; i++) { const a = R(-1.2, 1.2); furs.push([[Math.sin(a) * E.W * .42, R(-.1, .02), zr + .07 * Math.abs(a)], [Math.sin(a) * .6, -.25, -1], R(.025, .05), .002]); }
+  for (let i = 0; i < 80; i++) { const a = R(-1.2, 1.2); rims.push([[Math.sin(a) * E.W * .42, R(-.1, .02), zr + .07 * Math.abs(a)], [Math.sin(a) * .6, -.25, -1], R(.025, .05), .002]); }
 
   // 翅鞘：左右兩片，可以打開
-  const mEly = cuticle(shell('#ffffff', { ...opt, side: THREE.DoubleSide, emissive: '#e9d3a0', emissiveIntensity: 0, ...(kab ? { roughness: .56, clearcoat: .22, clearcoatRoughness: .45, sheen: .2, sheenRoughness: .45, sheenColor: new THREE.Color('#a8562a') } : {}), ...(herc ? { roughness: .5, clearcoat: .4, map: hercMap(E) } : {}) }), { k: c.eic, s: c.es, warm: c.warm, ely: true });
+  const mEly = cuticle(shell('#ffffff', { ...opt, side: THREE.DoubleSide, emissive: '#e9d3a0', emissiveIntensity: 0, ...(kab ? { roughness: .47, clearcoat: .3, clearcoatRoughness: .36, sheen: .2, sheenRoughness: .45, sheenColor: new THREE.Color('#a8562a') } : {}), ...(herc ? { roughness: .5, clearcoat: .4, map: hercMap(E) } : {}) }), { k: c.eic, s: c.es, warm: c.warm, rim: c.rim, ely: true });
   const col = (x, u, r, k) => {
-    if (kab) { const q = new THREE.Color('#38130a').lerp(new THREE.Color('#150704'), Math.max(smooth(.6, 1, r) * .75, smooth(.75, 1, u) * .6, (1 - smooth(.008, .03, x)) * .8)); return q.multiplyScalar(1 + .14 * n3(x * 9, u * 9, 2) + .1 * n3(x * 30, u * 24, 5)).lerp(cT, k * .7); }
+    if (kab) { const q = new THREE.Color('#481b0d').lerp(new THREE.Color('#1c0905'), Math.max(smooth(.55, 1, r) * .7, smooth(.72, 1, u) * .55, (1 - smooth(.006, .026, x)) * .85, smooth(.07, 0, u) * .5)); return q.multiplyScalar(1 + .2 * n3(x * 7, u * 5, 2) + .1 * n3(x * 34, u * 9, 5)).lerp(cT, k * .6); }
     if (stag) return new THREE.Color(siva ? '#120c0a' : '#150f0c').multiplyScalar((1 + .25 * n3(x * 12, u * 10, 1)) * (1 - .6 * bell(x, 0, .012)) * (1 - .4 * bell(x, .046, .01)));
     let b = Math.max(1 - smooth(.012, .026, x + .008 * n3(u * 30, 0, 0)), smooth(.968, .988, r + .008 * n3(u * 22, 1, 1)), smooth(.955, .985, u), 1 - smooth(.0, .025, u - .02 * n3(x * 14, 3, 3)), k);
     return new THREE.Color('#fff').lerp(new THREE.Color('#0b0806'), Math.min(1, b));
   };
   const rel = (x, u, cc, r) => {                         // 中縫、縱溝、肩瘤、外緣
     let y = -.014 * bell(x, 0, .007) + .006 * bell(x, .021, .011) - .008 * bell(x, .046, .008) + .005 * bell(r, .945, .02) - .005 * bell(r, .905, .016) + (stag ? .008 : .02) * bell(u, .1, .055) * bell(r, .72, .13) + .012 * bell(u, .84, .05) * bell(r, .5, .2) - .008 * bell(r, .975, .012);
-    if (stag && !siva) y += .0008 * Math.cos(x * 70) * smooth(.06, .12, x) * smooth(.98, .8, r) * smooth(0, .1, u);
+    if (stag) y += .002 * n3(x * 7, u * 9, 4) + (siva ? .0005 : .0015) * Math.cos(x * 70) * smooth(.06, .12, x) * smooth(.98, .8, r) * smooth(0, .1, u);
     if (kab) y += .003 * Math.cos(x * 46) * smooth(.06, .14, x) * smooth(.95, .7, r) * smooth(.04, .2, u) + .0015 * n3(x * 28, u * 26, 1);
     return y;
   };
@@ -224,9 +227,16 @@ export function makeBeetle(id) {
     const piv = new THREE.Group(); piv.position.set(.2 * s, E.yb + E.H * .62, .24); body.add(piv); piv.visible = false;
     add(piv, merge([wg[0]], s < 0), mWing).castShadow = false; add(piv, merge([wg[1]], s < 0), mVein); return piv;
   });
-  // 小盾片
-  const sy = E.yb + E.H * (E.front || .86);
-  const mScu = add(body, sculpt([{ k: .01, box: [-.13, -.04, -.12, .13, .04, .08], d: (x, y, z) => Math.max(Math.hypot(Math.max(0, Math.abs(x) - .085 * smooth(-.12, .03, z)), Math.max(0, Math.abs(z + .02) - .075)) - .022, Math.abs(y + 2.2 * (x * x + z * z)) - .014) }], { h: .011, col: () => cB }), mBody, 0, sy - .007, E.z0);
+  // 小盾片：兩片翅鞘根部之間的小三角，微微隆起，邊緣收進翅鞘裡
+  const mScu = add(body, (() => {
+    const pos = [], uv = [], idx = [], cols = [], n = 16, m = 9, N = 2 * m + 1, fr = E.front || .86, W = siva ? .118 : stag ? .108 : .1;
+    for (let i = 0; i <= n; i++) for (let j = -m; j <= m; j++) {
+      const u = i / n, e = j / m, z = E.z0 + .05 - .215 * u, w = W * Math.max(.002, 1 - u ** 1.9) ** .8, h = E.yb + E.H * (fr + (1 - fr) * smooth(0, .34, (E.z0 - z) / E.L));
+      pos.push(e * w, h + .001 + .009 * (1 - e * e) * (1 - .5 * u) - .036 * Math.max(smooth(.8, 1, Math.abs(e)), smooth(.9, 1, u)), z); uv.push(e * w, z); cols.push(cB.r, cB.g, cB.b);
+      if (i < n && j < m) { const a = i * N + j + m; idx.push(a, a + 1, a + N, a + 1, a + N + 1, a + N); }
+    }
+    return geo(pos, uv, idx, cols);
+  })(), mBody);
 
   // 前胸背板（兜蟲的胸角直接從背板長出來）
   const pz0 = E.z0 - .015, pz1 = stag ? .85 : .95, groove = (x, dy, z) => .012 * bell(z, pz0 + .035, .011) + .01 * bell(z, pz1 - .035, .011);
@@ -239,13 +249,13 @@ export function makeBeetle(id) {
     pr.push(curve([[0, .15, .55], [0, .3, .95], [0, .405, 1.45], [0, .375, 2.05], [0, .22, 2.6], [0, .06, 2.9]], [.27, .165, .098, .078, .064, .03], { k: .2, n: 34, flat: 1.12 }));
     both(s => { pr.push(curve(mir([[.05, .35, 1.2], [.17, .37, 1.32], [.22, .36, 1.38]], s), [.06, .035, .01], { k: .04, n: 8 })); pr.push(curve(mir([[.02, .1, 2.82], [.055, .035, 2.9]], s), [.03, .012], { k: .02, n: 4 })); });
   }
-  const mPron = add(body, sculpt(pr, { h: herc ? .0168 : .0162, col: (x, y, z) => cP.clone().lerp(cT, kab ? smooth(.36, .5, y) * .7 + smooth(.3, .52, Math.abs(x)) * .5 : 0).multiplyScalar(1 + .16 * n3(x * 9, y * 9, z * 9)), mod: (x, y, z) => (stag ? .0002 : .0007) * n3(x * 34, y * 34, z * 34) + (stag ? .007 * bell(x, 0, .05) * smooth(.2, .33, y) : 0) }), mBody);
-  if (herc) for (let i = 0; i < 1100; i++) {             // 胸角下方的金色絨毛
+  const mPron = add(body, sculpt(pr, { h: herc ? .0168 : .0162, col: (x, y, z) => cP.clone().lerp(cT, kab ? smooth(.36, .5, y) * .7 + smooth(.3, .52, Math.abs(x)) * .5 : 0).multiplyScalar(1 + .16 * n3(x * 9, y * 9, z * 9)), mod: (x, y, z) => .0024 * n3(x * 7, y * 7 + 5, z * 7) + (stag ? .007 * bell(x, 0, .05) * smooth(.2, .33, y) : 0) }), mBody);
+  if (herc) for (let i = 0; i < 1250; i++) {             // 胸角下方的金色絨毛
     const t = Math.random() ** .85, z = 1.02 + t * 1.55, yc = z < 1.45 ? mix(.31, .405, smooth(.95, 1.45, z)) : mix(.405, .24, smooth(1.45, 2.7, z) ** 1.1), r = mix(.135, .066, smooth(0, .6, t)), a = R(-.75, .75);
-    furs.push([[Math.sin(a) * r * .8, yc - Math.cos(a) * r * 1.0, z], [Math.sin(a) * .7, -1, R(.1, .7)], R(.045, .085) * (1 - t * .35), .0036]);
+    const w = Math.sin(z * 47) * .5 + Math.sin(z * 113 + 1) * .3; furs.push([[Math.sin(a) * r * .8, yc - Math.cos(a) * r * .97, z], [Math.sin(a) * .7 + R(-.2, .2), -1, .35 + w * .45 + R(-.2, .2)], R(.03, .09) * (1 - t * .4), .0028]);
   }
   const brim = (n, z, dz, W, T, sc, lean, l0, l1) => { for (let i = 0; i < n; i++) { const a = R(-1.45, 1.45), p = stag ? 2.3 : 2.15, S = Math.sin(a), C = Math.cos(a), q = sc / (Math.abs(S) ** p + C ** p) ** (1 / p); rims.push([[S * q * W, E.yb + .01 + C * q * T, z + R(-.012, .012)], [S * lean + R(-.25, .25), C * lean, dz], R(l0, l1) * R(.5, 1), .0018]); } };
-  brim(260, pz0 + .03, -1, pw(.03), pt(.03), .87, .22, .03, .055); brim(200, pz1 - (stag ? .05 : .07), 1, pw(.95), pt(.95), stag ? .8 : .72, stag ? .1 : -.25, .035, .065);      // 前胸背板前後緣露出一圈短毛
+  brim(260, pz0 + .03, -1, pw(.03), pt(.03), .87, .22, .03, .055); if (!herc) brim(200, pz1 - (stag ? .05 : .07), 1, pw(.95), pt(.95), stag ? .8 : .72, stag ? .1 : -.25, .035, .065);      // 前胸背板前後緣露出一圈短毛
   add(body, merge([fur(furs, c.hair), fur(rims, stag ? '#4e2c10' : '#643815')]), mHair);
 
   // 頭、角、大顎
@@ -283,7 +293,7 @@ export function makeBeetle(id) {
       hp.push(curve(mir([[.4, 0, .06], [.47, 0, .2]], s), [.06, .035], { flat: .7, k: .05, n: 4 }));
     });
   }
-  const mHead = add(head, sculpt(hp, { h: stag ? .0152 : .0145, col: (x, y, z) => cB.clone().lerp(cT, smooth(.3, 1.1, z) * .8).multiplyScalar(1 + .15 * n3(x * 10, y * 10, z * 10)), mod: (x, y, z) => .0005 * n3(x * 36, y * 36, z * 36) }), mBody);
+  const mHead = add(head, sculpt(hp, { h: stag ? .0152 : .0145, col: (x, y, z) => cB.clone().lerp(cT, smooth(.3, 1.1, z) * .8).multiplyScalar(1 + .15 * n3(x * 10, y * 10, z * 10)), mod: (x, y, z) => .0024 * n3(x * 8, y * 8 + 3, z * 8) }), mBody);
   both(s => {
     add(head, blob(.05, .052, .06, { su: 24, sv: 16 }), mEye, s * hw * (stag ? 1.03 : .96), ey, ez - .02);
     // 觸角：長柄節在肘部彎折，後面六個念珠狀小節，末端是可開合的鰓葉（鍬形蟲較短、像梳子）
@@ -293,8 +303,8 @@ export function makeBeetle(id) {
     for (let k = 0; k < 6; k++) T(q([at(k / 6), at((k + .5) / 6), at((k + .96) / 6)]), [.009, .015 + k * .0007, .017 + k * .0007, .012], { n: 5, s: 8 });
     for (let k = 0; k < (stag ? 4 : 3); k++) { const a = .2 + k * (stag ? .16 : .2), l = stag ? .07 + k * .008 : .135, px = x0 + .163 + st - k * .004, pz = ez + .35 + k * (stag ? .02 : .009), Q = (u, w) => [px - Math.sin(a) * l * u - Math.cos(a) * w, -.06 - .004 * u, pz + Math.cos(a) * l * u - Math.sin(a) * w]; T(q([Q(0, 0), Q(.3, .006), Q(.68, .008), Q(1, 0)]), stag ? [.013, .017, .02, .016] : [.012, .024, .031, .024], { n: 9, s: 10, flat: .42, col: kab ? '#43190b' : '#281209' }); }
     // 小顎鬚四節、下唇鬚兩節
-    const pal = [[.08, -.12, .2], [.125, -.15, .28], [.135, -.17, .345], [.115, -.185, .415]]; for (let k = 0; k < 3; k++) T(q([pal[k], pal[k + 1].map((v, j) => mix(v, pal[k][j], .06))]), k === 2 ? [.012, .021, .012] : [.01, .016, .017], { n: 6 });
-    T(q([[.04, -.12, .24], [.052, -.145, .29]]), [.01, .013], { n: 4 }); T(q([[.052, -.147, .295], [.055, -.165, .345]]), [.01, .015, .009], { n: 5 });
+    const pal = [[.08, -.12, .2], [.125, -.15, .28], [.135, -.17, .345], [.115, -.185, .415]]; for (let k = 0; k < 3; k++) T(q([pal[k].map((v, j) => mix(v, pal[k + 1][j], -.16)), pal[k + 1].map((v, j) => mix(v, pal[k][j], -.04))]), k === 2 ? [.01, .017, .021, .013] : [.01, .015, .018, .014], { n: 7, cap: .4 });
+    T(q([[.04, -.12, .24], [.053, -.149, .298]]), [.01, .013], { n: 4, cap: .4 }); T(q([[.051, -.143, .286], [.055, -.165, .345]]), [.009, .015, .009], { n: 5, cap: .4 });
   });
   add(head, merge(bits), mLeg);
   for (let i = 0; i < 380; i++) { const e = i % 2 ? 1 : -1, a = Math.random() ** .7; hfurs.push([[e * R(.008, .062) * (.6 + .4 * a), -.095 - .02 * Math.random(), R(.2, stag ? .4 : .31)], [e * R(-.25, .3), -.42 - .3 * Math.random(), 1], R(.045, .1) * (.7 + .4 * a), .0026]); }       // 刷狀口器分成兩束，舔樹液用
@@ -349,8 +359,8 @@ export function makeBeetle(id) {
   if (kab) { row([[0, -.01, .2], [0, .09, .42], [0, .27, .84], [0, .58, 1.15]], 6, .12, .075, 0, c.hy, c.hz); row([[0, .22, .62], [0, .46, .95]], 3, .1, .05); }
   if (herc) { row([[0, .15, .7], [0, .405, 1.45], [0, .375, 2.05], [0, .06, 2.9]], 10, .18, .04); row([[0, -.02, .2], [0, -.06, .5], [0, -.03, 1], [0, .4, 1.72]], 7, .12, .04, 0, c.hy, c.hz); }
   const BL = Float32Array.from(bl);
-  const tz = c.hz + (stag ? .5 : .3), dim = (k, z0, z1, z) => mix(k, 1, smooth(z0, z1, z)), eEx = (x, y, z) => [c.thin * (smooth(E.yb + .05, E.yb - .03, y) + .6 * smooth(zr + .16, zr + .02, z)), 1, dim(.22, E.z0 + .004, E.z0 - .05, z) * (1 - .45 * bell(x, 0, .012))];
-  const EX = new Map([[ely[0].children[0], eEx], [ely[1].children[0], eEx], [mScu, () => [0, 1, .45]],
+  const tz = c.hz + (stag ? .5 : .3), dim = (k, z0, z1, z) => mix(k, 1, smooth(z0, z1, z)), eEx = (x, y, z) => [c.thin * (smooth(E.yb + .05, E.yb - .03, y) + .6 * smooth(zr + .16, zr + .02, z)), 1, dim(.03, E.z0 + .004, E.z0 - .045, z) * (1 - .45 * bell(x, 0, .012))];
+  const EX = new Map([[ely[0].children[0], eEx], [ely[1].children[0], eEx], [mScu, (x, y, z) => [0, .8, .88 * dim(.3, E.z0 + .045, E.z0, z)]], [mBel, (x, y, z) => [0, .7, y > -.04 ? dim(.28, E.z0 - .1, E.z0 - .34, z) : 1]],
     [mPron, (x, y, z) => [c.thin * .6 * (y < .34 ? bell(z, pz0 + .02, .035) + .5 * bell(z, pz1 - .02, .03) : 0), (.6 + .4 * smooth(.05, .4, Math.abs(x))) * (1 - .8 * smooth(1.0, 1.5, z)), dim(.3, pz0 - .005, pz0 + .05, z) * (Math.hypot(x, y) < .33 && y < .3 ? dim(.4, pz1 + .01, pz1 - .09, z) : 1)]],
     [mHead, (x, y, z) => [0, 1 - .75 * smooth(tz, tz + .8, z), dim(.35, c.hz - .1, c.hz + (stag ? .02 : 0), z)]]]);      // 刻點往角與大顎尖端漸漸磨平；零件接縫處最暗
   body.traverse(m => { if (!m.isMesh || !(m.material === mBody || m.material === mLeg || m.material === mEly || m.material === mEye)) return; let x = 0, y = 0, z = 0; for (let q = m; q !== body; q = q.parent) { x += q.position.x; y += q.position.y; z += q.position.z; } shade(m.geometry, BL, x, y, z, c.dust, EX.get(m)); });

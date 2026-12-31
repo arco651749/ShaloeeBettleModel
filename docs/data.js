@@ -55,6 +55,14 @@ export const SPECIALS = {
   hercules: { name: '雙角夾擊', real: '真的長戟大兜蟲會用上下兩支角，像夾子一樣把對手夾起來' },
 };
 
+// 對手絕招：體力剩一半時用一次。hurt：沒擋住扣多少（螞蟻是每一隻），back：成功時對手扣多少
+export const TRICKS = {
+  ants:      { name: '爬滿全身！', tip: '點螞蟻，把牠們撥下去', real: '真的螞蟻會一大群爬上去，用數量對付大塊頭', win: '全部撥下去了！', lose: '好癢好癢！', hurt: 7, back: 16, n: 5, sec: 4 },
+  spider:    { name: '飛撲！', tip: '圈圈疊在一起時點一下，躲開牠', real: '真的跳蛛會先看準距離，再一口氣撲過去', win: '躲開了！', lose: '被撲到了！', hurt: 26, back: 18 },
+  centipede: { name: '全身纏繞！', tip: '一直點按鈕，掙脫牠', real: '真的蜈蚣會用好多隻腳抱住獵物', win: '掙脫了！', lose: '纏得好緊！', hurt: 26, back: 20 },
+  hornet:    { name: '高空俯衝！', tip: '圈圈疊在一起時點一下，反擊牠', real: '真的大黃蜂會從空中衝下來，趕走靠近的蟲', win: '反擊成功！', lose: '被撞到了！', hurt: 32, back: 28 },
+};
+
 // 獎章：mark 是獎章上的字，how 是拿到的方法
 export const MEDALS = {
   special: { mark: '必', name: '必殺初體驗', how: '第一次放出必殺技' },
@@ -88,9 +96,10 @@ export function heroStat(id, card, all, xp) {
   return { hp: A.hp + up * 3 + (all ? 15 : st.hp || 0), pow };
 }
 // 對手：隊友越多、守住越多輪，就越強；越後面假動作越多
-export function foeStat(wave, lap, team) {
+// lost：同一關連輸幾次，對手就悄悄放輕鬆一點
+export function foeStat(wave, lap, team, lost = 0) {
   const B = FOES[WAVES[wave]], k = Math.min(8, lap), t = team - 1;
-  return { hp: Math.round(B.hp * (1 + t * .22) + k * 16), force: 1.8 * (1 + t * .4) + k * .05, honest: Math.max(.45, [.85, .75, .65, .5][wave] - k * .05), pull: [.32, .38, .44, .5][wave] + k * .015 };
+  return { hp: Math.round((B.hp * (1 + t * .22) + k * 16) * (1 - Math.min(3, lost) * .08)), force: 1.8 * (1 + t * .4) + k * .05, honest: Math.max(.42, [.85, .75, .65, .46][wave] - k * .05), pull: [.32, .38, .44, .5][wave] + k * .015 };
 }
 
 // a[0] 是正確答案，畫面上會自動打亂

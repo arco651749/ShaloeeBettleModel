@@ -27,7 +27,7 @@ h1,h2,p{margin:0}h1,h2{line-height:1.2;font-weight:900}
 .cards button:active{transform:scale(.95)}
 @keyframes sway{50%{transform:rotate(3deg)}}
 .trail{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;text-align:center;font-size:13px;font-weight:700}
-.trail span{border-top:7px solid #e6d3ab;padding-top:4px}.trail .done{border-color:var(--leaf)}.trail .now{border-color:var(--red)}
+.trail>span{border-top:7px solid #e6d3ab;padding-top:4px}.trail>.done{border-color:var(--leaf)}.trail>.now{border-color:var(--red)}
 /* 召喚 */
 .summon{height:100%;display:grid;place-content:center;justify-items:center;gap:24px;padding:16px;text-align:center;background:radial-gradient(circle at 50% 45%,#ffe9a8,#c98b3c 45%,#4a2a18 85%)}
 .summon button{padding:0;background:none}
@@ -54,7 +54,7 @@ h1,h2,p{margin:0}h1,h2{line-height:1.2;font-weight:900}
 .shout{align-self:center;color:#fff;font-size:clamp(30px,9vw,52px);font-weight:900;line-height:1.15;text-align:center;-webkit-text-stroke:8px var(--ink);paint-order:stroke fill;animation:shout .35s cubic-bezier(.2,1.8,.4,1);pointer-events:none;padding:0 12px}
 .shout small{display:block;font-size:17px;-webkit-text-stroke-width:5px;margin-top:4px}
 @keyframes shout{from{transform:scale(2.2);opacity:0}}
-.tell{text-align:center;font-size:18px;font-weight:700;min-height:27px}
+.tell{text-align:center;text-wrap:balance;font-size:18px;font-weight:700;min-height:27px}
 .moves{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .moves button{color:#fff;padding:10px 4px 9px;display:grid;justify-items:center;gap:2px;font-size:20px;line-height:1.2;box-shadow:0 5px 0 #0004}
 .moves button:active{transform:translateY(4px);box-shadow:none}
@@ -70,6 +70,60 @@ h1,h2,p{margin:0}h1,h2{line-height:1.2;font-weight:900}
 .dex{max-height:56vh;overflow-y:auto}
 @media(max-height:640px){.dex{max-height:62vh}.panel{padding-block:12px;gap:8px}}
 @media(max-height:480px){.panel{max-height:calc(100vh - 110px);overflow-y:auto;padding-block:8px;gap:6px}.opts{grid-template-columns:repeat(3,minmax(0,1fr))}.moves svg{display:none}.panel h1{font-size:22px}.panel h2{font-size:18px}.home{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important}}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important;animation-iteration-count:1!important}}
 #say{margin:1.5vh 0 auto;display:grid}
 #say .shout{justify-self:center}
+[hidden]{display:none!important}
+/* 等級、星星 */
+.lv{display:flex;align-items:center;gap:10px}.lv b{flex:none;background:var(--ink);color:#fff;border-radius:99px;padding:1px 12px;font-size:15px}.lv .meter{flex:1}
+.stars{display:block;font-size:15px;line-height:1.2;letter-spacing:1px}.stars i{font-style:normal;color:#d9c49a}.stars .on{color:#e59a12}
+/* 必殺量表：在自己的體力條下面 */
+.gauge{display:block;height:9px;margin-top:4px;border-radius:6px;background:#0009;border:1.5px solid #fff;overflow:hidden}
+.gauge i{display:block;height:100%;background:#ffc53d;transition:width .4s}
+.gauge.full{box-shadow:0 0 10px 3px #ffd76a}.gauge.full i{background:linear-gradient(90deg,#ff8a2b,#ffe36e,#ff8a2b);background-size:200% 100%;animation:shine 1s linear infinite}
+@keyframes shine{to{background-position:-200% 0}}
+/* 平手連打 */
+.busy .moves,.busy .quit{display:none}
+.tug{display:grid;justify-items:center;gap:12px;padding-bottom:10px}
+.rope{position:relative;width:100%;height:20px;border-radius:12px;background:#7a4a2b;overflow:hidden;border:2px solid var(--ink)}
+.rope i{display:block;width:50%;height:100%;background:linear-gradient(#a6dd6f,#62a83a)}
+.rope b{position:absolute;left:50%;top:0;width:4px;height:100%;margin-left:-2px;background:#fff}
+.mash{width:124px;height:124px;border-radius:50%;padding:0;background:var(--red);color:#fff;font-size:28px;font-weight:900;box-shadow:0 7px 0 #8c2b18,0 0 0 calc(5px + var(--left,1)*7px) #ffd76a99;animation:thump .5s ease-in-out infinite alternate}
+.mash:active{transform:translateY(5px) scale(.96);box-shadow:0 2px 0 #8c2b18,0 0 0 calc(5px + var(--left,1)*7px) #ffd76a}
+@keyframes thump{to{scale:1.05}}
+@media(max-height:480px){.tug{grid-template-columns:1fr auto;align-items:center}.mash{width:112px;height:112px}}
+/* 看準時機：整個畫面都可以點，圈圈縮到撞擊點 */
+.aim{position:fixed;inset:0;z-index:5;background:none;border-radius:0;min-height:0;padding:0}.aim:focus-visible{outline:0;box-shadow:none}
+.aim i,.aim b{position:absolute;left:var(--x);top:var(--y);width:92px;height:92px;margin:-46px;border-radius:50%;pointer-events:none}
+.aim b{border:7px solid #fffbe8;box-shadow:0 0 0 2px #3d2114aa,inset 0 0 0 2px #3d2114aa}
+.aim i{border:6px solid #ffc53d;box-shadow:0 0 0 2px #3d2114aa,inset 0 0 0 2px #3d2114aa;transform:scale(var(--s))}
+.aim.good b{border-color:#ffe36e;background:radial-gradient(#fffbe8cc,#ffd76a66);animation:ringpop .3s cubic-bezier(.2,1.8,.4,1)}.aim.good i{opacity:0}
+.aim.early i{border-color:#b9b2a2;opacity:.7}
+@keyframes ringpop{from{transform:scale(1.7)}}
+.shout.crit{color:#ffe36e}
+/* 必殺技 */
+.cine .moves,.cine .quit{display:none}
+.moves .special{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:10px;min-height:58px;padding:6px 10px;color:var(--ink);font-size:18px;background:linear-gradient(90deg,#ffb52e,#ffe98a,#ffb52e);background-size:200% 100%;box-shadow:0 5px 0 #a8620f,0 0 16px 4px #ffd76a;animation:shine 1.4s linear infinite}
+.special b{font-size:23px;font-weight:900}
+@media(max-height:480px){.moves:has(.special:not([hidden])){grid-template-columns:repeat(3,minmax(0,1fr)) 1.3fr}.moves .special{grid-column:auto;flex-direction:column;gap:0;font-size:14px}.special b{font-size:18px}}
+/* 結算、成長 */
+.head{display:flex;align-items:center;justify-content:space-between;gap:12px}.head .stars{font-size:32px;line-height:1;flex:none}.head .stars .on{animation:pop .5s cubic-bezier(.2,1.6,.4,1) backwards}.head .stars i:nth-child(2){animation-delay:.25s}.head .stars i:nth-child(3){animation-delay:.5s}
+.head>div:first-child{flex:none}.head h1{white-space:nowrap;font-size:clamp(25px,7.2vw,32px)}.head .latin{white-space:nowrap}.head .lv{flex:0 1 190px}.lv{white-space:nowrap}
+.grow{display:flex;align-items:center;gap:10px}.grow .lv{flex:1}.grow>b{flex:none}
+.three{gap:8px}.three button{padding-inline:6px;white-space:nowrap}
+/* 獎章 */
+.badge{display:inline-grid;place-items:center;width:52px;height:52px;flex:none;border-radius:50%;font-style:normal;font-weight:900;font-size:25px;line-height:1;color:#7a3f06;background:radial-gradient(circle at 35% 28%,#fff3bd,#ffcf4a 55%,#dd9420);border:4px solid #c9811b;box-shadow:0 3px 0 #8f5a10}
+.badge.off{color:#b39a6c;background:#eadcb9;border-color:#d6c190;box-shadow:none}
+.book{justify-content:flex-start;padding-top:calc(20px + env(safe-area-inset-top))}
+.medals{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(142px,1fr));gap:10px;width:min(720px,100%)}
+.medals li{display:grid;justify-items:center;align-content:start;gap:3px;background:#fff;border-radius:16px;padding:12px 8px;line-height:1.35}.medals small{font-size:14px;opacity:.8}.medals .off{background:#f5ebd0}
+#toast{position:fixed;z-index:7;left:50%;top:calc(66px + env(safe-area-inset-top));transform:translate(-50%,-240px);opacity:0;transition:transform .45s cubic-bezier(.2,1.5,.4,1),opacity .3s;pointer-events:none;background:var(--paper);border:3px solid #dd9420;border-radius:20px;padding:10px 16px;display:grid;gap:6px;width:max-content;max-width:calc(100vw - 32px);box-shadow:0 8px 24px #0007;font-weight:700}
+#toast.on{transform:translate(-50%,0);opacity:1}#toast>b{font-size:19px;font-weight:900;text-align:center}#toast div{display:flex;justify-content:center;gap:12px}#toast span{display:grid;justify-items:center;gap:3px;font-size:15px;line-height:1.3;text-align:center;max-width:88px}#toast small{text-align:center;font-size:14px}
+@media(max-height:480px){#toast{top:8px}.head .stars{font-size:26px}}
+/* 對手絕招：爬上身的螞蟻 */
+#ui>.bugs{position:fixed;inset:0;z-index:4;pointer-events:none}
+.bug{position:absolute;width:68px;height:68px;min-height:0;margin:-34px;padding:5px;border-radius:50%;background:#fff8e6d9;border:3px solid #ffc53d;pointer-events:auto;transition:transform .3s,opacity .3s}
+.bug svg{display:block;width:100%;height:100%;rotate:var(--r);animation:crawl .28s var(--d) linear infinite alternate}
+.bug.off{transform:translateY(-90px) rotate(200deg) scale(.5);opacity:0;pointer-events:none}
+@keyframes crawl{from{transform:translate(-3px,1px) rotate(-7deg)}to{transform:translate(3px,-1px) rotate(7deg)}}
+@media(max-height:480px){.panel{gap:5px}.head h1{font-size:22px}.shout{font-size:32px}.shout small{font-size:15px;margin-top:0}#say{margin-top:0}.pick{padding:0;min-height:44px}.head .latin{display:none}.pick button,.row>.alt{min-height:44px;padding-block:5px}.go{padding-block:6px}.trail>span{padding-top:1px}.stars{line-height:1.1}}

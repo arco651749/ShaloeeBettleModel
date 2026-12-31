@@ -36,7 +36,7 @@ export function makePost(renderer) {
       if (useB > .5) { float k = abs(coc(vz(u))); c = mix(c, texture2D(tB, u).rgb, smoothstep(.04, .3, k)); } return c; }
     void main() { vec2 u = vUv, d = u - .5; vec3 c;
       if (punch > .02) { c = vec3(0.); for (int i = 0; i < 6; i++) { float k = 1. - punch * .07 * float(i) / 5.; c += shot(.5 + d * k) / 6.; } c.r = mix(c.r, shot(.5 + d * (1. - punch * .012)).r, .5); c.b = mix(c.b, shot(.5 + d * (1. + punch * .012)).b, .5); } else c = shot(u);
-      c += texture2D(tG, u).rgb * (.075 + punch * .12); c *= expo * (1. - dot(d, d) * .62);
+      c += texture2D(tG, u).rgb * (.075 + punch * .12); c *= expo * (1. - dot(d, d) * .5);
       c = aces(c * 1.1); float l = dot(c, vec3(.2126, .7152, .0722)); c = mix(vec3(l), c, 1.1) + mix(lo, hi, smoothstep(0., .8, l)); c = clamp(c, 0., 1.); c = mix(c, c * c * (3. - 2. * c), .16);
       c = mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c));
       c += (fract(sin(dot(gl_FragCoord.xy + fract(time) * 61., vec2(12.9898, 78.233))) * 43758.5453) - .5) * .018; gl_FragColor = vec4(c, 1.); }`,
@@ -48,16 +48,23 @@ export function makePost(renderer) {
     half.setSize(w >> 1, h >> 1); blur.setSize(w >> 1, h >> 1); ao.setSize(w >> 1, h >> 1); mips.forEach((m, i) => m.setSize(Math.max(2, w >> (i + 2)), Math.max(2, h >> (i + 2)))); ups.forEach((m, i) => m.setSize(mips[i].width, mips[i].height));
   };
   const pass = (q, src, dst) => { t.value = src.texture; px.value.set(1 / src.width, 1 / src.height); q.draw(renderer, dst); };
-  return {
+  const api = {
+    // 開場先自我檢查：這台手機真的畫得出來嗎？畫不出來就回傳 false，改用普通畫法
+    test() {
+      const gl = renderer.getContext(), t = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false }), c = renderer.getClearColor(new THREE.Color()), a = renderer.getClearAlpha(), b = new Uint8Array(4); for (let i = 0; i < 8 && gl.getError(); i++);
+      size(32, 32); renderer.setClearColor('#ffffff', 1); api.render(new THREE.Scene(), new THREE.PerspectiveCamera(), 0, 0, t); renderer.readRenderTargetPixels(t, 1, 1, 1, 1, b); renderer.setClearColor(c, a); renderer.setRenderTarget(null); t.dispose();
+      return !gl.getError() && b[0] > 60 && b[1] > 60;
+    },
     size, level(l) { L = l; if (l.dof) { dof.m.defines.TAPS = l.dof; dof.m.needsUpdate = true; } if (l.ao) { occ.m.defines.TAPS = l.ao; occ.m.needsUpdate = true; } }, focus: fo.value, out: out.u,
-    render(scene, cam, clock, punch) {
+    render(scene, cam, clock, punch, to = null) {
       renderer.setRenderTarget(main); renderer.clear(); renderer.render(scene, cam); tC.value = main.texture; nf.value.set(cam.near, cam.far);
       const useB = L.dof > 0; s.value.set(1 / w, 1 / h); down.draw(renderer, half);
       if (useB) { dof.u.rad.value = half.height * .013; pass(dof, half, blur); }
       if (L.ao) { occ.u.pj.value.set(cam.projectionMatrixInverse.elements[0], cam.projectionMatrixInverse.elements[5]); occ.draw(renderer, ao); }
       pass(pre, useB ? blur : half, mips[0]); for (let i = 1; i < mips.length; i++) pass(dn, mips[i - 1], mips[i]);
       let last = mips[4]; for (let i = 3; i >= 0; i--) { b.value = mips[i].texture; pass(up, last, ups[i]); last = ups[i]; }
-      out.u.tG.value = last.texture; out.u.useA.value = L.ao ? 1 : 0; out.u.useB.value = useB ? 1 : 0; out.u.apx.value.set(1 / ao.width, 1 / ao.height); out.u.time.value = clock; out.u.punch.value = punch; out.draw(renderer, null);
+      out.u.tG.value = last.texture; out.u.useA.value = L.ao ? 1 : 0; out.u.useB.value = useB ? 1 : 0; out.u.apx.value.set(1 / ao.width, 1 / ao.height); out.u.time.value = clock; out.u.punch.value = punch; out.draw(renderer, to);
     },
   };
+  return api;
 }

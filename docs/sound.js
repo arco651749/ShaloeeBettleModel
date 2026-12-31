@@ -57,6 +57,8 @@ function kit(c, out, seed, t0 = 0) {
     wood(t, f, v, d = .16, to) { [1, 1.58, 2.24, 3.05, 4.1].forEach((m, i) => k.tone(t, f * m * r(.985, 1.015), d / (1 + i * .45), v * [1, .7, .5, .3, .16][i], { a: .001, out: to })); k.hiss(t, .01, v * .5, Math.min(9000, f * 5), { q: .7, out: to }); },
     // 甲殼：更高、更乾、更短
     clack(t, f, v, d = .045, to) { [1, 1.47, 2.09, 2.9, 4.3].forEach((m, i) => k.tone(t, f * m * r(.98, 1.02), d / (1 + i * .3), v * [1, .8, .7, .5, .3][i], { a: .0008, out: to })); k.hiss(t, .006, v * .9, 4800, { type: 'highpass', q: .5, out: to }); },
+    // 一隻小腳點一下（數量多，所以做得很省）
+    leg(t, f, v, to) { k.tone(t, f * .38, .024, v * .8, { a: .001, out: to }); k.tone(t, f * .61, .015, v * .5, { a: .001, out: to }); k.hiss(t, .008, v, f * 1.5, { q: 1.6, out: to }); },
     // 一把碎屑：n 粒散在 d 秒內
     bits(t, d, n, v, f1, f2, o = {}) { for (let i = 0; i < n; i++) { const p = R() ** (o.pow || 1); k.hiss(t + p * d, r(.004, .013), v * r(.35, 1) * (o.fade ? 1 - p * .8 : 1) * (o.grow ? .15 + .85 * p : 1), lg(f1, f2), { q: o.q || 2.2, out: o.wide ? k.wide() : 0 }); } },
     // 樂器
@@ -115,13 +117,13 @@ const FX = {
   ok: { d: .75, n: 1, wet: .22, v: .59, tune: 1, f: k => { k.mar(0, hz(81), .32, .6); k.mar(.1, hz(86), .55, .7); k.bell(.1, hz(98), .5, .12); k.tone(.1, hz(74), .4, .2, { type: 'triangle', a: .01 }); } },
   no: { d: .5, n: 1, wet: .1, v: 1.02, tune: 1, f: k => { [[0, 67], [.16, 64]].forEach(([t, m]) => { k.tone(t, hz(m), .26, .55, { a: .008 }); k.tone(t, hz(m) * 2, .1, .12, { a: .006 }); k.hiss(t, .02, .15, 700); }); } },
   star: { d: 1, n: 2, wet: .3, v: .75, st: 1, tune: 1, f: (k, i) => { [[86, 91, 93, 98, 103], [88, 91, 95, 98, 105]][i % 2].forEach((m, j) => k.bell(j * .06 + k.r(0, .012), hz(m), .55 - j * .04, .42, k.side([-.4, .4, -.8, .8, 0][j]))); k.hiss(.02, .6, .12, 7600, { a: .12, q: .8 }); } },
-  gauge: { d: 1, n: 1, wet: .28, v: .847, st: 1, tune: 1, f: k => { k.tone(0, 147, .5, .5, { to: 294, drop: .2, type: 'triangle', a: .02 }); k.hiss(0, .5, .35, 1800, { to: 8200, drop: .22, a: .14, q: 1.4 }); [74, 81, 86, 93].forEach((m, i) => k.bell(.05 + i * .055, hz(m), .7, .36, k.side([-.4, .4, 0, 0][i]))); k.clack(.215, 2400, .16, .05); } },
-  card: { d: .34, n: 2, wet: .06, v: 1.35, f: k => { k.hiss(0, .17, .5, 1500, { to: 4600, drop: .12, a: .07, q: .7 }); k.hiss(.13, .035, .8, 2600, { type: 'highpass', q: .5 }); k.tone(.13, 330, .06, .5, { to: 170 }); k.hiss(.155, .11, .25, 2400, { to: 1100, a: .012, q: .9 }); k.bits(.02, .14, 7, .2, 2200, 6000); } },
+  gauge: { d: 1, n: 1, wet: .28, v: .782, st: 1, tune: 1, f: k => { k.tone(0, 147, .5, .5, { to: 294, drop: .2, type: 'triangle', a: .02 }); k.hiss(0, .5, .35, 1800, { to: 8200, drop: .22, a: .14, q: 1.4 }); [74, 81, 86, 93].forEach((m, i) => k.bell(.05 + i * .055, hz(m), .7, .36, k.side([-.4, .4, 0, 0][i]))); k.clack(.215, 2400, .16, .05); } },
+  card: { d: .34, n: 2, wet: .06, v: 1.38, f: k => { k.hiss(0, .17, .5, 1500, { to: 4600, drop: .12, a: .07, q: .7 }); k.hiss(.13, .035, .8, 2600, { type: 'highpass', q: .5 }); k.tone(.13, 330, .06, .5, { to: 170 }); k.hiss(.155, .11, .25, 2400, { to: 1100, a: .012, q: .9 }); k.bits(.02, .14, 7, .2, 2200, 6000); } },
   reveal: { d: 1.7, n: 1, wet: .35, v: .695, st: 1, tune: 1, f: k => { [74, 76, 79, 81, 83, 86, 88, 91, 93, 95, 98, 100, 103].forEach((m, i) => k.bell(i * .062, hz(m), .7 - i * .018, .14 + .016 * i, k.side([-.8, -.4, 0, .4, .8][i % 5]))); k.hiss(0, 1.5, .28, 1800, { to: 9000, drop: 1, a: .75, q: .9 }); [62, 69, 74].forEach(m => k.pad(0, hz(m), 1.6, .1, .5)); } },
   // 成長
-  munch: { d: .62, n: 3, wet: .05, v: 2.86, f: k => { [0, .185, .37].forEach((t, i) => { t += k.r(0, .02); k.bits(t, .1, 17, .75, 480, 2300, { q: 1.4 }); k.tone(t, 235 - i * 14, .11, .42, { to: 145, type: 'triangle', a: .012 }); k.hiss(t, .11, .8, 640, { pink: 1, q: .9, a: .012 }); }); } },
+  munch: { d: .62, n: 3, wet: .05, v: 2.77, f: k => { [0, .185, .37].forEach((t, i) => { t += k.r(0, .02); k.bits(t, .1, 17, .75, 480, 2300, { q: 1.4 }); k.tone(t, 235 - i * 14, .11, .42, { to: 145, type: 'triangle', a: .012 }); k.hiss(t, .11, .8, 640, { pink: 1, q: .9, a: .012 }); }); } },
   soil: { d: .5, n: 3, wet: .06, v: 2.12, f: k => { k.thump(0, 330, 158, .15, .5, 1.8, .05); k.hiss(0, .24, 1, 400, { pink: 1, q: .7, a: .006 }); k.bits(.03, .36, 24, .36, 420, 2200, { fade: 1, q: 1.6 }); } },
-  wiggle: { d: .7, n: 2, wet: .06, v: 1.27, f: k => { [0, .17, .35].forEach((t, i) => { k.tone(t, 205 + i * 22, .17, .5, { pts: [[.05, 330 + i * 20], [.12, 185]], a: .022 }); k.tone(t, 410 + i * 40, .13, .1, { pts: [[.05, 660], [.12, 370]], a: .02 }); k.hiss(t + .01, .15, .55, 620, { pink: 1, q: 1.3, a: .05 }); }); } },
+  wiggle: { d: .7, n: 2, wet: .06, v: 1.3, f: k => { [0, .17, .35].forEach((t, i) => { k.tone(t, 205 + i * 22, .17, .5, { pts: [[.05, 330 + i * 20], [.12, 185]], a: .022 }); k.tone(t, 410 + i * 40, .13, .1, { pts: [[.05, 660], [.12, 370]], a: .02 }); k.hiss(t + .01, .15, .55, 620, { pink: 1, q: 1.3, a: .05 }); }); } },
   crack: { d: 1, n: 2, wet: .12, v: 1.62, f: k => {
     let t = 0; for (let g = .085; t < .56; g *= .87) { k.hiss(t, .012, .35 + t * .7, k.lg(1300, 3400), { q: 2.4 }); k.wood(t, k.r(520, 900), .1 + t * .2, .03); t += Math.max(.013, g * k.r(.6, 1.3)); }
     k.hiss(.58, .09, 1, 2300, { q: .6 }); k.thump(.58, 420, 190, .1, .5, 1.6, .03); k.clack(.585, 1250, .3, .05); k.bits(.6, .26, 18, .42, 1500, 5600, { fade: 1 }); k.hiss(.6, .32, .3, 900, { to: 420, pink: 1, a: .04 });
@@ -138,8 +140,8 @@ const FX = {
     [86, 90, 93, 98].forEach((m, i) => k.bell(.62 + i * .08, hz(m), 1.1, .16, k.side([.8, -.8, .4, 0][i])));
   } },
   // 對戰
-  step: { d: .24, n: 4, wet: .07, v: .553, f: k => { for (let i = 0, t = 0; i < 3; i++) { k.clack(t, k.r(1350, 2100), .28 * k.r(.6, 1), .016); k.wood(t, k.r(480, 700), .4 * k.r(.7, 1), .04); t += k.r(.045, .07); } } },
-  dash: { d: .8, n: 2, wet: .12, v: .887, f: k => {
+  step: { d: .24, n: 4, wet: .07, v: .487, f: k => { for (let i = 0, t = 0; i < 3; i++) { k.clack(t, k.r(1350, 2100), .28 * k.r(.6, 1), .016); k.wood(t, k.r(480, 700), .4 * k.r(.7, 1), .04); t += k.r(.045, .07); } } },
+  dash: { d: .8, n: 2, wet: .12, v: .911, f: k => {
     let t = 0; for (let g = .066; t < .56; g *= .93) { const p = t / .56; k.wood(t, k.r(400, 620), .22 + .4 * p, .045); k.clack(t, k.r(1300, 1900), .12 + .2 * p, .018); t += g * k.r(.85, 1.15); }
     k.hiss(0, .74, 1.7, 300, { pts: [[.46, 1350], [.72, 420]], q: 1.1, a: .46, pink: 1 }); k.hiss(.1, .6, .3, 1400, { pts: [[.36, 3400], [.58, 1500]], q: 1.2, a: .36 }); k.tone(0, 110, .66, .4, { to: 190, drop: .5, type: 'triangle', a: .42 });
   } },
@@ -156,21 +158,21 @@ const FX = {
     k.clack(0, 1120, .7, .085); k.clack(.007, 1480, .45, .07); k.thump(0, 390, 185, .14, .62, 2, .035); k.wood(.004, 420, .42, .1); k.hiss(.002, .06, .6, 900, { pink: 1, q: .7 });
     let t = .075; for (let i = 0, g = .056; i < 8; i++, g *= .87) { k.clack(t, k.r(1200, 1750), .3 * .8 ** i, .026); k.wood(t, k.r(560, 760), .2 * .8 ** i, .035); t += g; }
   } },
-  hit: { d: .5, n: 4, wet: .18, v: 2.76, duck: .35, f: k => { k.hiss(0, .006, .7, 3000, { type: 'highpass', q: .5 }); k.clack(0, 940, .22, .04); k.slam(.001, 104, .85, .24); k.wood(.006, 282, .45, .18); k.hiss(.002, .12, 1, 620, { pink: 1, q: .6 }); k.bits(.04, .16, 6, .16, 1100, 3200, { fade: 1 }); } },
-  crit: { d: 1.15, n: 2, wet: .32, v: 2.87, duck: .7, f: k => {
+  hit: { d: .5, n: 4, wet: .18, v: 2.51, duck: .35, f: k => { k.hiss(0, .006, .7, 3000, { type: 'highpass', q: .5 }); k.clack(0, 940, .22, .04); k.slam(.001, 104, .85, .24); k.wood(.006, 282, .45, .18); k.hiss(.002, .12, 1, 620, { pink: 1, q: .6 }); k.bits(.04, .16, 6, .16, 1100, 3200, { fade: 1 }); } },
+  crit: { d: 1.15, n: 2, wet: .32, v: 2.58, duck: .7, f: k => {
     k.hiss(0, .04, .9, 4000, { type: 'highpass', q: .5 }); k.clack(0, 1750, .42, .07); k.hiss(.03, .06, .8, 2500, { q: .7 }); k.clack(.03, 1300, .3, .06);
     k.slam(.001, 100, .95, .3); k.wood(.006, 262, .5, .24); k.hiss(.004, .16, 1.1, 560, { pink: 1, q: .6 });
     k.thump(.03, 230, 62, .85, .42, 4, .16); k.thump(.03, 420, 148, .5, .4, 3.4, .12); k.hiss(.05, .5, .6, 260, { pink: 1, q: .8 }); k.bits(.06, .5, 16, .24, 1600, 5200, { fade: 1 }); [98, 103, 107].forEach((m, i) => k.bell(.05 + i * .035, hz(m), .4, .06));
   } },
   land: { d: .6, n: 3, wet: .2, v: 1.86, duck: .2, f: k => { [0, .018, .034].forEach(t => k.wood(t, k.r(420, 640), .24, .04)); k.slam(.045, 90, .8, .24); k.wood(.048, 214, .6, .24); k.hiss(.045, .2, 1, 400, { pink: 1, q: .7 }); k.bits(.09, .24, 9, .2, 1000, 3200, { fade: 1 }); } },
-  wood: { d: .8, n: 3, wet: .22, v: 1.71, st: 1, f: k => { k.hiss(0, .022, .9, 2100, { q: .7 }); k.wood(0, 470, .6, .08); k.wood(.02, 690, .4, .065); for (let i = 0; i < 15; i++) { const p = ((i + k.R()) / 15) ** 1.25; k.wood(.045 + p * .5, k.lg(620, 2000), .42 * (1 - p * .75) * k.r(.45, 1), k.r(.03, .055), k.wide()); } k.bits(.02, .36, 16, .24, 1600, 5200, { wide: 1, fade: 1 }); } },
+  wood: { d: .8, n: 3, wet: .22, v: 1.76, st: 1, f: k => { k.hiss(0, .022, .9, 2100, { q: .7 }); k.wood(0, 470, .6, .08); k.wood(.02, 690, .4, .065); for (let i = 0; i < 15; i++) { const p = ((i + k.R()) / 15) ** 1.25; k.wood(.045 + p * .5, k.lg(620, 2000), .42 * (1 - p * .75) * k.r(.45, 1), k.r(.03, .055), k.wide()); } k.bits(.02, .36, 16, .24, 1600, 5200, { wide: 1, fade: 1 }); } },
   miss: { d: .36, n: 3, wet: .1, v: 1.19, f: k => { k.hiss(0, .33, .9, 620, { pts: [[.12, 2300], [.31, 560]], q: 1.8, a: .12 }); k.hiss(.01, .27, 1, 340, { pts: [[.11, 760], [.25, 300]], pink: 1, a: .1, q: 1.2 }); } },
   hurt: { d: .26, n: 3, wet: .08, v: 2.03, f: k => { k.tone(0, 540, .19, .5, { pts: [[.045, 690], [.18, 340]], type: 'triangle', a: .01 }); k.tone(0, 1080, .12, .1, { pts: [[.045, 1380], [.11, 800]], a: .01 }); k.thump(0, 290, 150, .1, .45, 1.6, .04); k.hiss(0, .05, .4, 800, { pink: 1 }); } },
   charge: { d: 1.2, n: 1, wet: .2, v: .719, st: 1, tune: 1, duck: .3, f: k => {
     let t = 0; for (let g = .12; t < .98; g = Math.max(.036, g * .89)) { const p = t, f = hz(50 + p * 24); k.tone(t, f, .13, .16 + .4 * p, { type: 'triangle', a: .008 }); k.tone(t, f * 1.5, .1, .06 + .2 * p, { a: .008, out: k.wide() }); t += g; }
     k.hiss(0, 1.08, .7, 320, { to: 5200, drop: 1, q: 1.9, a: .94 }); k.tone(0, 98, 1.05, .4, { to: 294, drop: .98, type: 'triangle', a: .9 }); [86, 91, 98].forEach((m, i) => k.bell(.84 + i * .06, hz(m), .3, .2, k.side([-.4, .4, 0][i])));
   } },
-  special: { d: 1.95, n: 2, wet: .32, v: 1.93, st: 1, duck: .8, f: k => {
+  special: { d: 1.95, n: 2, wet: .32, v: 1.89, st: 1, duck: .8, f: k => {
     let t = 0; for (let g = .105; t < .56; g = Math.max(.034, g * .84)) { k.don(t, .1 + .3 * t, 96 + t * 90); t += g; }
     k.hiss(0, .645, .55, 260, { to: 5400, drop: .6, q: 1.5, a: .57 }); k.tone(0, 104, .64, .2, { to: 470, drop: .6, type: 'sawtooth', a: .56, out: k.side(-.4) }); k.tone(0, 157, .64, .17, { to: 700, drop: .6, type: 'triangle', a: .56, out: k.side(.4) });
     boom(k, .7, 1.25); k.hiss(.7, .05, .8, 3800, { type: 'highpass', q: .5 }); k.clack(.703, 1500, .4, .08); k.thump(.715, 250, 60, 1.05, .42, 4, .2); k.thump(.715, 460, 152, .62, .5, 3.6, .16); k.hiss(.72, .8, 1, 480, { to: 200, pink: 1, q: .7 }); k.hiss(.7, .75, .28, 5200, { type: 'highpass', q: .5 });
@@ -188,14 +190,14 @@ const FX = {
     [[0, 71], [.24, 69], [.48, 64], [.8, 67], [1.06, 69], [1.32, 74]].forEach(([t, m], i) => { k.mar(t, hz(m), .7, .5, k.side(i % 2 ? .4 : -.4)); k.tone(t, hz(m) / 2, .5, .16, { type: 'triangle', a: .02 }); });
     [55, 62, 67].forEach(m => k.pad(0, hz(m), 1.1, .09, .25)); [50, 57, 62, 66].forEach(m => k.pad(.8, hz(m), 1.45, .09, .45)); k.bell(1.34, hz(86), .8, .1);
   } },
-  clear: { d: 3.5, n: 1, wet: .3, v: 1, st: 1, tune: 1, duck: .7, f: k => {
+  clear: { d: 3.5, n: 1, wet: .3, v: 1.07, st: 1, tune: 1, duck: .7, f: k => {
     let t = 0; for (let g = .1; t < .5; g = Math.max(.045, g * .88)) { k.don(t, .25 + .7 * t, 104); t += g; } [[.56, 1.1], [1.1, .7], [1.37, .6], [1.64, .75], [1.91, 1.2]].forEach(([u, v]) => k.don(u, v, 100));
     [[.56, 74, .25], [.83, 79, .25], [1.1, 81, .25], [1.37, 83, .25], [1.64, 81, .25], [1.91, 86, 1.45]].forEach(([u, m, d]) => { k.horn(u, hz(m), d, .24); k.horn(u, hz(m - 12), d, .14, k.side(-.4)); k.mar(u, hz(m), .5, .3, k.side(.4)); });
     [[.56, .52, [55, 62, 71]], [1.1, .52, [57, 64, 73]], [1.64, .26, [57, 69, 76]], [1.91, 1.45, [50, 57, 66, 74, 81]]].forEach(([u, d, c]) => c.forEach((m, i) => k.horn(u, hz(m), d, .1, k.side([-.8, .8, -.4, .4, 0][i]))));
     for (const u of [.56, 1.91]) k.hiss(u, 1.1, .3, 5600, { type: 'highpass', q: .5 }); [86, 90, 93, 98, 102, 105, 98, 102, 105, 110].forEach((m, i) => k.bell(1.98 + i * .1, hz(m), .8, .14, k.side([-.8, .8, -.4, .4, 0][i % 5])));
   } },
   // 對手登場
-  ants: { d: 1.75, n: 2, wet: .1, v: 3.1, st: 1, f: k => {                                     // 數不清的小腳，越來越近
+  ants: { d: 1.75, n: 2, wet: .1, v: 3.22, st: 1, f: k => {                                     // 數不清的小腳，越來越近
     for (let i = 0; i < 210; i++) { const p = k.R() ** .62, e = p < .9 ? .1 + .9 * p ** 1.7 : 1 - (p - .9) * 6; k.hiss(p * 1.6, k.r(.004, .009), .55 * e * k.r(.4, 1), k.lg(1500, 5600), { q: 2.6, out: k.wide() }); }
     for (let i = 0; i < 60; i++) { const p = k.R() ** .62, e = p < .9 ? p ** 1.8 : 1 - (p - .9) * 6; k.tone(p * 1.6, k.lg(620, 1300), .02, .3 * e, { a: .001, out: k.wide() }); } k.hiss(0, 1.7, .16, 900, { to: 2100, drop: 1.4, a: 1.35, q: .8, pink: 1 });
   } },
@@ -203,19 +205,19 @@ const FX = {
     [0, .3, .62].forEach((t, i) => { k.thump(t, 230, 112, .15, .42 + i * .12, 1.4, .05); k.hiss(t, .1, .9 + i * .2, 420, { pink: 1, q: .7, a: .006 }); k.hiss(t + .012, .07, .1, 2600, { q: .7, a: .01 }); k.tone(t + .07, 260, .13, .07, { to: 420, a: .03 }); });
     k.tone(1.0, 900, .11, .34, { pts: [[.06, 1250], [.1, 1120]], a: .012, vib: [38, .05] }); k.tone(1.14, 1020, .24, .42, { pts: [[.1, 1420], [.2, 1980]], a: .018, vib: [34, .045] }); k.tone(1.14, 2040, .2, .07, { pts: [[.1, 2840], [.19, 3900]], a: .02 });
   } },
-  centipede: { d: 1.95, n: 2, wet: .16, v: 1.7, st: 1, f: k => {                                // 一節一節的腳像波浪滾過去
-    for (let w = 0; w < 7; w++) for (let i = 0; i < 15; i++) { const t = w * .238 + i * .0125 + k.r(0, .003), e = Math.sin(Math.PI * Math.min(1, (t + .2) / 1.95)) * (1 - i * .035), f = 2200 - i * 95, q = k.side([-.8, -.4, 0, .4, .8][i / 3 | 0]); k.clack(t, f * k.r(.95, 1.05), .3 * e * k.r(.7, 1), .013, q); k.wood(t, f * .38, .4 * e * k.r(.7, 1), .024, q); }
+  centipede: { d: 1.95, n: 2, wet: .16, v: 2.46, st: 1, f: k => {                                // 一節一節的腳像波浪滾過去
+    for (let w = 0; w < 7; w++) for (let i = 0; i < 15; i++) { const t = w * .238 + i * .0125 + k.r(0, .003), e = Math.sin(Math.PI * Math.min(1, (t + .2) / 1.95)) * (1 - i * .035), f = 2200 - i * 95, q = k.side([-.8, -.4, 0, .4, .8][i / 3 | 0]); k.leg(t, f * k.r(.95, 1.05), .5 * e * k.r(.7, 1), q); }
     const lo = k.drive(2, .13); k.tone(0, 116, 1.85, .8, { pts: [[.9, 138], [1.8, 104]], type: 'sawtooth', a: .6, out: lo }); k.tone(0, 174, 1.85, .4, { pts: [[.9, 207], [1.8, 156]], a: .6, vib: [6, .02], out: lo }); k.hiss(0, 1.8, .22, 420, { pink: 1, a: .8, q: 1.2 });
   } },
   hornet: { d: 1.95, n: 1, wet: .14, v: 1.62, st: 1, f: k => k.fly(1.85) },
   // 只給背景與音樂用
   _b0: { d: 1.9, n: 1, wet: .6, v: .107, f: k => { k.tone(0, 1180, .95, .5, { a: .6, pts: [[.9, 1200]] }); k.tone(.98, 2300, .12, .5, { pts: [[.06, 3300], [.11, 2500]], a: .012 }); k.tone(1.11, 3500, .1, .55, { pts: [[.05, 4100], [.09, 2900]], a: .01 }); k.tone(1.22, 2600, .34, .5, { pts: [[.1, 2050], [.3, 1750]], a: .015 }); } },
-  _b1: { d: 1.5, n: 1, wet: .5, v: .326, f: k => { for (let i = 0; i < 4; i++) { k.tone(i * .29, 4300, .09, .4, { pts: [[.08, 4150]], a: .012 }); k.tone(i * .29 + .11, 5400, .12, .32, { pts: [[.1, 5150]], a: .014 }); } } },
-  _b2: { d: 1.3, n: 1, wet: .5, v: .295, f: k => { for (let i = 0; i < 13; i++) k.tone(i * .07 + i * i * .0012, 5100 - i * 70, .055, .12 + .28 * Math.sin((i + 1) / 14 * Math.PI), { to: 3500 - i * 40, a: .008 }); } },
+  _b1: { d: 1.5, n: 1, wet: .5, v: .337, f: k => { for (let i = 0; i < 4; i++) { k.tone(i * .29, 4300, .09, .4, { pts: [[.08, 4150]], a: .012 }); k.tone(i * .29 + .11, 5400, .12, .32, { pts: [[.1, 5150]], a: .014 }); } } },
+  _b2: { d: 1.3, n: 1, wet: .5, v: .31, f: k => { for (let i = 0; i < 13; i++) k.tone(i * .07 + i * i * .0012, 5100 - i * 70, .055, .12 + .28 * Math.sin((i + 1) / 14 * Math.PI), { to: 3500 - i * 40, a: .008 }); } },
   _b3: { d: 1.9, n: 1, wet: .7, v: .104, f: k => { [[0, 640, .34], [.42, 700, .2], [.68, 610, .5]].forEach(([t, f, d]) => { k.tone(t, f, d, .5, { pts: [[d * .4, f * 1.09], [d * .95, f * .94]], a: d * .3 }); k.tone(t, f * 2, d, .05, { a: d * .3 }); }); } },
   _b4: { d: 1.4, n: 2, wet: .5, v: .316, f: k => { let t = 0; for (let i = 0; i < 9; i++) { const f = k.r(2900, 4600), d = k.r(.05, .13); k.tone(t, f, d, k.r(.2, .45), { pts: [[d * .45, f * k.r(1.05, 1.35)], [d * .95, f * k.r(.75, 1)]], a: .01, vib: k.R() > .6 ? [48, .04] : 0 }); t += d + k.r(.015, .06); } } },
   _cic: { d: 6.5, n: 1, wet: .5, v: .602, sr: 24000, f: k => { for (const [f, v] of [[4300, .5], [5200, .32]]) for (let i = 0; i < 27; i++) { const p = i / 26, e = Math.sin(Math.PI * p) ** 1.6; k.hiss(p * 6, .33, v * e * (i % 2 ? .75 : 1), f * (1 + .02 * Math.sin(i)), { q: 9, a: .13 }); } } },
-  _crumb: { d: .7, n: 3, wet: .1, v: .499, f: k => { let t = 0; for (let i = 0; i < 5; i++) { k.wood(t, k.lg(380, 900), .4 * .72 ** i, .03); k.hiss(t, .014, .4 * .72 ** i, k.lg(500, 1500), { q: 1.2 }); t += k.r(.03, .13); } } },
+  _crumb: { d: .7, n: 3, wet: .1, v: .446, f: k => { let t = 0; for (let i = 0; i < 5; i++) { k.wood(t, k.lg(380, 900), .4 * .72 ** i, .03); k.hiss(t, .014, .4 * .72 ** i, k.lg(500, 1500), { q: 1.2 }); t += k.r(.03, .13); } } },
   _don: { d: .7, n: 2, sr: 24000, f: k => k.don(0, 1, 108) },
   _shi: { d: .2, n: 2, sr: 24000, f: k => { k.thump(0, 470, 340, .11, .5, 1.5, .02); k.hiss(0, .05, .8, 1500, { q: .8, pink: 1 }); k.hiss(0, .02, .2, 3600); } },
   _ka: { d: .15, n: 2, sr: 24000, f: k => { k.wood(0, 860, .6, .055); k.clack(0, 1700, .15, .02); } },
@@ -247,7 +249,7 @@ const BEDS = {
   wings: { L: 2, v: 1.2, tc: .12, f: k => { k.hum(2, X, 98, 'triangle', 700, () => .16, [49, .5]); k.hum(2, X, 196, 'sawtooth', 900, () => .3, [49, .5]); k.hum(2, X, 392, 'triangle', 1200, () => .12, [49, .5]); k.bed(2, X, 'pink', 520, .8, () => .3); k.bed(2, X, 'white', 2600, .9, () => .035); } },
   ants: { L: 4, v: 1.98, tc: .15, use: ['_t'], seq: (add, r) => { for (let i = 0; i < 330; i++) add('_t', r() * 4, .5 * (.3 + .7 * r()), 0, r() * 1.6 - .8, .7 * 2.4 ** r()); } },
   centipede: { L: 3.2, v: 1.75, tc: .15, use: ['_t', '_u'], f: k => { k.hum(3.2, X, 116, 'sawtooth', 420, u => .1 + .03 * Math.sin(TAU * u), [1.25, .25]); k.hum(3.2, X, 174, 'triangle', 600, () => .06, [2.5, .3]); }, seq: (add, r) => { for (let w = 0; w < 13; w++) for (let i = 0; i < 15; i++) { const at = w * 3.2 / 13 + i * .0125 + r() * .003; add('_t', at, .3 * (.5 + .5 * r()), 0, i / 10 - .8, .95 - i * .024); add('_u', at, .32 * (.5 + .5 * r()), 0, i / 10 - .8, 1.25 - i * .03); } } },
-  battle: { L: 60 / 112 * 64, bpm: 112, v: .178, tc: .4, use: ['_don', '_shi', '_ka', '_blk', '_mar', '_flu', '_bas'], seq: add => {
+  battle: { L: 60 / 112 * 64, bpm: 112, v: .211, tc: .4, use: ['_don', '_shi', '_ka', '_blk', '_mar', '_flu', '_bas'], seq: add => {
     for (let b = 0; b < 16; b++) {
       const fill = b % 8 === 7, brk = b === 12 || b === 14;
       steps(add, fill ? 'D..D..D.D.D.DdDD' : brk ? 'D..d..D.D.d.D.d.' : ['D.....d.D...d...', 'D.....d.D..d..d.'][b % 2], b, '_don', .72);
@@ -258,7 +260,7 @@ const BEDS = {
       [74, 0, 0, 76, 74, 0, 71, 0], [69, 0, 71, 0, 74, 0, 0, 0], [76, 0, 0, 74, 71, 0, 69, 0], [71, 0, 69, 67, 69, 0, 0, 0], [], [62, 0, 64, 0, 67, 0, 0, 0], [], [69, 0, 67, 0, 69, 0, 0, 0]];
     tune(add, A, '_mar', .8, 0, -.25); tune(add, A.map((x, b) => b > 7 && b < 12 ? x : []), '_flu', .5, 0, .3); tune(add, A.map((x, b) => b > 3 && b < 8 ? x : []), '_mar', .34, 12, .4);
   } },
-  boss: { L: 60 / 132 * 64, bpm: 132, v: .168, tc: .4, use: ['_don', '_shi', '_ka', '_blk', '_mar', '_hrn', '_bas'], seq: add => {
+  boss: { L: 60 / 132 * 64, bpm: 132, v: .191, tc: .4, use: ['_don', '_shi', '_ka', '_blk', '_mar', '_hrn', '_bas'], seq: add => {
     for (let b = 0; b < 16; b++) {
       const fill = b % 4 === 3; steps(add, fill ? 'D..DD..DD.D.DDDD' : ['D..Dd..DD..Dd.d.', 'D..Dd..DD.d.D.dd'][b % 2], b, '_don', .75); steps(add, 's.ssS.sss.ssS.ss', b, '_shi', .42); steps(add, fill ? '....K.....K.K.K.' : '....K.......K..k', b, '_ka', .5); steps(add, 'x.x..x.x..x.x..x', b, '_blk', .3);
       const n = [50, 50, 48, 50, 50, 50, 53, 48, 55, 53, 50, 48, 50, 50, 48, 45][b]; for (const [i, v, u] of [[0, .42, 0], [3, .28, 0], [6, .32, 0], [8, .36, 0], [11, .28, 3], [14, .3, -2]]) add('_bas', b * 16 + i, v, n + u);
@@ -278,9 +280,9 @@ const bank = {}, made = {};
 const offline = (ch, sec, sr) => { try { return new OAC(ch, Math.ceil(sec * sr), sr); } catch { return new OAC(ch, Math.ceil(sec * 44100), 44100); } };
 const render = c => new Promise((ok, no) => { c.oncomplete = e => ok(e.renderedBuffer); quiet(c.startRendering()); setTimeout(no, 30000); });
 const pause = ms => new Promise(r => setTimeout(r, ms));
-async function bakeFx(name) {
+async function bakeFx(name) {                                                     // 32kHz 對手機喇叭綽綽有餘，也省記憶體
   const F = FX[name], set = [];
-  for (let i = 0; i < F.n; i++) { const c = offline(F.st ? 2 : 1, F.d, F.sr || 44100); F.f(kit(c, c.destination, seedOf(name) + i * 977), i); set.push(await render(c)); bank[name] = set; if (i < F.n - 1) await pause(4); }
+  for (let i = 0; i < F.n; i++) { const c = offline(F.st ? 2 : 1, F.d, F.sr || 32000); F.f(kit(c, c.destination, seedOf(name) + i * 977), i); set.push(await render(c)); bank[name] = set; if (i < F.n - 1) await pause(4); }
 }
 function lay(buf, n, src, at, vol, rate, pan) {                                    // 把單音疊進循環，超過結尾就繞回開頭
   const s = src.getChannelData(0), st = rate * src.sampleRate / buf.sampleRate, m = Math.floor((s.length - 2) / st), l = buf.getChannelData(0), r = buf.getChannelData(1), a = vol * Math.cos((pan + 1) * Math.PI / 4), b = vol * Math.sin((pan + 1) * Math.PI / 4);
@@ -298,7 +300,7 @@ async function bakeBed(name) {
   }
   B.end = n / sr; bank['~' + name] = [buf];
 }
-const need = id => made[id] || (made[id] = (OAC ? (id[0] === '~' ? bakeBed(id.slice(1)) : bakeFx(id)) : Promise.reject()).catch(() => {}));
+const need = id => made[id] || (made[id] = (OAC ? (id[0] === '~' ? bakeBed(id.slice(1)) : bakeFx(id)) : Promise.reject()).catch(() => { delete made[id]; }));   // 失敗了下次再試
 let baking = false;
 async function bakeAll() {                                                        // 常用的先做；靜音時不做白工
   if (baking || !OAC) return; baking = true;
@@ -330,7 +332,7 @@ function rig(c) {
 const MAX = 24;
 function drop(r, v) { const t = r.c.currentTime, i = r.live.indexOf(v); if (i >= 0) r.live.splice(i, 1); v.g.gain.setTargetAtTime(0, t, .008); try { v.s && v.s.stop(t + .05); } catch { /* 已經停了 */ } setTimeout(v.free, 90); }
 function voice(r, name, o, t, to) {
-  const c = r.c, F = FX[name], pw = o.power === undefined ? 1 : clamp(+o.power || 0, 0, 1.5), set = bank[name]; if (!pw) return;
+  const c = r.c, F = FX[name], pw = Number.isFinite(o.power) ? clamp(o.power, 0, 1.5) : 1, set = bank[name]; if (!pw) return;
   while (r.live.length >= MAX) drop(r, r.live[0]);
   const g = c.createGain(), p = panner(c, clamp(+o.pan || 0, -1, 1)), w = F.wet ? c.createGain() : null, at = t + clamp(+o.delay || 0, 0, 30), v = { s: null, g };
   g.gain.value = F.v * pw ** .7 * (F.tune ? 1 : rr(.86, 1.06)) * (o.vol || 1); g.connect(p); p.connect(to || r.fx); if (w) { w.gain.value = F.wet * (o.wet || 1); g.connect(w); w.connect(r.send); }
@@ -345,7 +347,7 @@ function voice(r, name, o, t, to) {
 let ctx = null, out = null, muted = false, armed = false, touched = -1e9, offT = 0, birdT = 0;
 const waiting = [], goal = {}, run = {}, asked = {}, EV = ['pointerdown', 'touchend', 'click', 'keydown'];
 const gesture = () => { const u = root.navigator.userActivation; return (u && u.isActive) || performance.now() - touched < 900; };
-const onTouch = () => { touched = performance.now(); wake(); };
+const onTouch = () => { touched = performance.now(); const u = root.navigator.userActivation; if (ctx || !u || u.isActive) wake(); };   // 手指剛碰到還不算手勢，放開才算
 function arm() { if (armed) return; armed = true; for (const e of EV) root.addEventListener(e, onTouch, { passive: true, capture: true }); }
 function disarm() { if (!armed) return; armed = false; for (const e of EV) root.removeEventListener(e, onTouch, { capture: true }); }
 function wake() {                                                                 // 瀏覽器規定要在手勢裡才能出聲
