@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three.module.min.js';
 import { poseBeetle } from './beetles.js';
 import { poseFoe } from './foes.js';
-import { tumble, EDGE, solid } from './tools.js';
+import { solid } from './tools.js';
 import { S, tweens, anim, wait, beetle, foeOf, bare, model, put, place, look, size, run, cam, fx } from './stage.js';
 import { setMuted, snd, ambience, music, loop } from './sound.js';
 import { DEMO, READY, MOVES, STAGES, ORDER, BEETLES, FOES, WAVES, QUIZ, SPECIALS, TRICKS, MEDALS, RULE, LEVELS, XPMAX, level, xpGain, heroStat, foeStat } from './data.js';
@@ -206,18 +206,14 @@ async function battle() {
   }
   const reach = f => (f === me ? A : B).reach, at = f => -f.dir * reach(f) * .82;
   const rest = d => { const s = [me, foe].map(f => ({ f, p: f.g.position.clone(), r: f.g.rotation.clone(), k: f.g.scale.x })); return anim(d, t => s.forEach(({ f, p, r, k }) => { const e = t * t * (3 - 2 * t), far = Math.abs(f.x - p.x); f.g.position.set(mix(p.x, f.x, e), p.y * (1 - e) + (far > reach(f) * 1.6 && f.g.visible ? Math.sin(t * Math.PI) * 2.2 : 0), p.z * (1 - e)); f.g.rotation.set(r.x * (1 - e), r.y * (1 - e), r.z * (1 - e)); f.g.scale.setScalar(mix(k, 1, e)); f.p.walk = t < 1 && far > .05 ? 1 : 0; f.p.crouch = f.p.nod = f.p.open = f.p.jaw = 0; })); };
-  // 主角倒下：翻過樹幹側邊掉下去，不會穿過樹
   const cine = () => { const wide = innerWidth > innerHeight * .9; panel.classList.add('cine'); return wide; };
-  const fall = async (L, w) => {
-    const p = L.g.position, r = L.g.rotation, x0 = p.x, z0 = p.z, d = Math.sign(x0 - w.g.position.x) || -L.dir, side = z0 < -.1 ? -1 : 1, a0 = Math.asin(Math.min(.8, Math.abs(z0) / (2.7 + L.c))), D = 1.6; let gone = false;
-    w.p.crouch = w.p.nod = 0; L.p.crouch = L.p.nod = L.p.open = 0; w.p.jaw = 0; L.p.jaw = .3; L.p.walk = 1;
-    // 鏡頭轉到側前方、往下帶，看得到整隻翻下去
-    const wide = cine(); look({ w: wide ? 11 : 8, h: wide ? 5.4 : 6.4, e: .3, a: wide ? -.3 : -.62, tx: clamp(x0 + d * .3, -4, 4), ty: -.7, ease: .1 }); await wait(.25);
-    await anim(D, t => {
-      const s = Math.max(.001, t * D); if (!gone && s > EDGE) { gone = true; snd('wood', { power: .6 }); fx.chips(V(p.x, -1.1, side * 2.3), { power: .7, dir: d }); fx.leaves(5); }
-      const o = tumble(s, L.c, a0, 1.7); p.set(x0 + d * Math.min(1, s) * .8, o.y - L.c, side * o.z); r.x = side * o.roll;
-    });
-    L.g.visible = false; L.p.walk = 0; panel.classList.remove('cine'); aim(.09);
+  // 主角沒力氣了：站好，轉身沿著樹幹爬回去休息
+  const retreat = async () => {
+    const p = me.g.position, r = me.g.rotation, wide = cine();
+    look({ w: wide ? 11 : 8.5, h: wide ? 5 : 6, e: .36, a: wide ? -.3 : -.6, tx: -1.2, ty: .7, ease: .07 }); await rest(.7); await wait(.3); const x0 = p.x; me.p.nod = -.25;
+    await anim(.8, t => { me.p.walk = 1; r.y = Math.PI * t * t * (3 - 2 * t); });
+    await anim(2, t => { me.p.walk = 1; p.x = x0 - 2.5 * t - 6 * t * t; });
+    me.g.visible = false; me.p = {}; panel.classList.remove('cine'); aim(.09);
   };
   // 對手認輸：翻身站好，轉身離開。會飛的飛走，其他的沿著樹幹爬走
   const leave = async () => {
@@ -247,7 +243,7 @@ async function battle() {
     draw(); if (hp.foe <= 0) return true;
     if (hp.me > 0) { await rest(.6); return false; }
     if (!team.length) return true;
-    snd('lose'); await fall(me, foe); enter(team.shift()); shout('隊友接力！', `${A.name}上場`); snd('ok'); await rest(1); await wait(.6); return false;
+    snd('lose'); shout('先回去休息！', `${A.name}轉身離開了`); await retreat(); enter(team.shift()); shout('隊友接力！', `${A.name}上場`); snd('ok'); await rest(1); await wait(.6); return false;
   };
   while (true) {
     if (!tricked && hp.foe <= max.foe / 2) { tricked = true; await trick(); await wait(1.2); if (await over()) break; }
@@ -273,8 +269,8 @@ async function battle() {
     }
     draw(); await wait(1.15); if (await over()) break;
   }
-  const won = hp.foe <= 0; hum(0); music(null); shout(won ? '守住了！' : '樹液被搶走了…', won ? B.bye : ''); snd(won ? wave === WAVES.length - 1 ? 'win' : 'clear' : 'lose');
-  await (won ? leave() : fall(me, foe));
+  const won = hp.foe <= 0; hum(0); music(null); shout(won ? '守住了！' : '樹液被搶走了…', won ? B.bye : `${A.name}回去休息了`); snd(won ? wave === WAVES.length - 1 ? 'win' : 'clear' : 'lose');
+  await (won ? leave() : retreat());
   const w = won ? me : foe, wx = w.g.position.x; await anim(.6, t => { w.g.position.x = wx * (1 - t) - (won ? t * .5 : 0); w.p.open = t; });
   // 結算：星星（贏了、沒有隊友倒下、體力剩一半以上）、經驗、獎章
   const calmWin = won && fought.length === 1, got = won ? 1 + calmWin + (hp.me >= max.me / 2) : 0, ex = xpGain(won, wave), up = [], me1 = fought.at(-1); let last4 = false;

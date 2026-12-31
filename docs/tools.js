@@ -237,14 +237,6 @@ export function fur(list, color, droop = .25) {
 }
 export const R = (a, b) => a + Math.random() * (b - a);
 
-// 翻過圓木邊緣再掉下去（圓木半徑 2.7、頂端 y=0）。s 秒數、c 身體中心離樹皮多高、a0 起點角度、spin 離開後轉多快
-// 先沿樹皮滑到側邊，再往外彈開、落下。傳回身體中心的 y、z 和傾斜角；全程都在樹幹外面
-export const EDGE = .55;
-export function tumble(s, c, a0 = 0, spin = 1) {
-  const R0 = 2.7 + c, u = Math.min(1, s / EDGE), a = a0 + (1.05 - a0) * u * u, r = R0 + Math.sin(u * Math.PI) * .15, t = Math.max(0, s - EDGE);
-  return { y: Math.cos(a) * r - 2.7 + 1.1 * t - 6.5 * t * t, z: Math.sin(a) * r + 3 * t, roll: a + spin * (1.3 * t + 1.6 * t ** 3) };
-}
-
 // 不穿模：找出模型每個零件最外側的點，每格檢查有沒有陷進圓木，有就沿樹幹半徑方向往外推
 const DIRS = []; for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) for (const z of [-1, 0, 1]) if (x || y || z) DIRS.push([x, y, z]);
 const extremes = g => g.userData.ext ||= (() => {
