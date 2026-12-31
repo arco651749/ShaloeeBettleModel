@@ -1,6 +1,6 @@
 // 反派：螞蟻大軍、蜘蛛、蜈蚣、大黃蜂。同樣頭朝 +Z、腳底 y=0。
 import * as THREE from './vendor/three.module.min.js';
-import { blob, tube, spow, bell, h3, n3 } from './tools.js';
+import { blob, tube, spow, bell, h3, n3, tumble } from './tools.js';
 const put = (p, g, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; p.add(o); return o; };
 const both = f => { f(1); f(-1); };
 const mir = (pts, s) => pts.map(([x, y, z]) => [x * s, y, z]);
@@ -217,7 +217,8 @@ function ants() {
   // 依對戰狀態挑目的地：平常四處亂走、要衝時排隊、要鑽時壓低散開、要抓時擠成一團、進攻時正面加兩側包抄
   const goal = (a, m) => { const [x, z] = m === 'rush' ? (a.side ? [a.side * R(.9, 1.7), R(-.6, 2.4)] : [R(-.7, .7), R(-.6, 2)]) : m === 'line' ? [R(-.3, .3) + (a.i % 2 - .5) * .7, 1.2 - a.i * .3 + R(-.15, .15)] : m === 'low' ? [R(-1.6, 1.6), R(-2.4, 1.4)] : m === 'clump' ? [R(-1.15, 1.15), R(-2, 1)] : [R(-1.6, 1.6), R(-3.4, 1.2)]; a.gx = x; a.gz = z; };
   const ax = new THREE.Vector3(), X = new THREE.Vector3(1, 0, 0), yq = new THREE.Quaternion(), zq = new THREE.Quaternion(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0); let last = -9;
-  return { root, pose(t, { walk, crouch, nod }) {
+  return { root, pose(t, { walk, crouch, nod, over = 0 }) {
+    if (!over) for (const a of team) a.w0 = null;
     if (Math.abs(t - last) > 1) for (const a of team) { a.x = R(-1.5, 1.5); a.z = R(-3.6, .6) ; a.mode = ''; }          // 剛登場：從後面陸續湧上來
     // 被打飛時整群不一起翻：抵消外層的旋轉和高度，改由每隻自己決定飛多高、怎麼滾
     const box = root.parent, hy = box ? box.position.y : 0; yq.copy(root.quaternion); zq.setFromAxisAngle(ax.set(0, 0, 1), box ? -box.rotation.z : 0);
@@ -234,11 +235,16 @@ function ants() {
     }
     for (const a of team) for (const c of team) if (c.i > a.i) { const dx = c.x - a.x || .01, dz = c.z - a.z, d = Math.hypot(dx, dz), m = .36 * (a.s + c.s); if (d < m) { const f = (m - d) / d * Math.min(.5, dt * 7); a.x -= dx * f; a.z -= dz * f; c.x += dx * f; c.z += dz * f; } }
     for (const a of team) {
-      let w = e[2] * a.x + e[10] * a.z; const over = w - Math.max(-1.75, Math.min(1.75, w)); a.x -= over * e[2]; a.z -= over * e[10]; w -= over;                      // 不走出樹幹邊緣
+      let w = e[2] * a.x + e[10] * a.z; const past = w - Math.max(-1.75, Math.min(1.75, w)); a.x -= past * e[2]; a.z -= past * e[10]; w -= past;                      // 不走出樹幹邊緣
       a.g.position.set(a.x, -drop(pack, a.x, a.z), a.z); a.g.quaternion.setFromAxisAngle(ax.set(e[0], 0, e[8]).normalize(), Math.asin(w / 2.7)).multiply(q.setFromAxisAngle(Y, a.yaw));
       if (Math.abs(hy) < .02) { a.fly = Math.random() < .4 ? 0 : R(.4, 1.5); a.spin = R(-2.6, 2.6); a.out = R(-.6, .6); }
       else { const f = hy > 0 ? hy * a.fly : hy * (.6 + a.react * .6); a.g.position.y += f; a.g.position.x += f * a.out; a.g.quaternion.multiply(q.setFromAxisAngle(X, f * a.spin)); }
-      const m = Math.min(1, Math.abs(a.v) * .8 + walk * .7);
+      if (over) {                                                              // 打輸了：各自從離自己近的一側，先後翻下樹
+        if (a.w0 == null) { a.w0 = w; a.edge = Math.sign(w) || 1; }
+        const o = tumble(Math.max(0, over - a.react * .5), 0, Math.asin(Math.min(1, Math.abs(a.w0) / 2.7)), 1 + a.react), k = a.x * e[0] + a.z * e[8], z = a.edge * o.z;
+        a.g.position.set(k * e[0] + z * e[2], o.y, k * e[8] + z * e[10]); a.g.quaternion.setFromAxisAngle(ax.set(e[0], 0, e[8]).normalize(), a.edge * o.roll).multiply(q.setFromAxisAngle(Y, a.yaw));
+      }
+      const m = over ? 1 : Math.min(1, Math.abs(a.v) * .8 + walk * .7);
       a.legs.forEach((l, i) => { l.g.rotation.y = Math.sin(a.k + l.ph) * .34 * m; l.g.rotation.z = l.s * (crouch * .13 + Math.max(0, l.s * Math.cos(a.k + l.ph)) * .18 * m + (i < 2 ? a.up * (.5 + Math.sin(t * 9 + a.i + i) * .15) : 0)); });
       a.b.position.y = .3 - crouch * .06 + a.up * .1 + Math.abs(Math.sin(a.k)) * .015 * m; a.b.rotation.x = -nod * .3 * a.react - a.up * .42;
       a.h.rotation.set(.12 + Math.sin(t * (1.5 + a.speed) + a.i) * .1 - nod * .25, Math.sin(t * (1 + a.react) + a.i * 2) * .28, 0);
@@ -439,4 +445,4 @@ function hornet() {
 
 const MAKE = { ants, spider, centipede, hornet };
 export function makeFoe(id) { const { root, pose } = MAKE[id](); root.userData = { id, pose }; pose(0, { walk: 0, crouch: 0, nod: 0 }); return root; }
-export const poseFoe = (o, t, { walk = 0, crouch = 0, nod = 0 } = {}) => o.userData.pose(t, { walk, crouch, nod });
+export const poseFoe = (o, t, { walk = 0, crouch = 0, nod = 0, over = 0 } = {}) => o.userData.pose(t, { walk, crouch, nod, over });

@@ -1,6 +1,7 @@
 import * as THREE from './vendor/three.module.min.js';
 import { poseBeetle } from './beetles.js';
 import { poseFoe } from './foes.js';
+import { tumble, EDGE } from './tools.js';
 import { S, tweens, anim, wait, beetle, foeOf, bare, model, put, place, look, size, run, cam, fx } from './stage.js';
 import { setMuted, snd, ambience, music, loop } from './sound.js';
 import { DEMO, MOVES, STAGES, ORDER, BEETLES, FOES, WAVES, QUIZ, SPECIALS, TRICKS, MEDALS, RULE, LEVELS, XPMAX, level, xpGain, heroStat, foeStat } from './data.js';
@@ -176,7 +177,7 @@ async function battle() {
   if (!save.seen.includes(foeId)) { save.seen.push(foeId); store(); }
 
   place('log'); ambience('forest'); music(B.boss ? 'boss' : 'battle'); const g = new THREE.Group(), fb = bare(foeOf(foeId)); fb.rotation.set(0, -Math.PI / 2, 0); g.add(fb);
-  const foe = { g, b: fb, dir: -1, x: B.reach + .4, p: {} }, hum = v => { if (LOOPS.includes(foeId)) loop(foeId, v); };
+  const foe = { g, b: fb, dir: -1, x: B.reach + .4, p: {}, c: { ants: 0, spider: 1, centipede: .6, hornet: 1 }[foeId] }, hum = v => { if (LOOPS.includes(foeId)) loop(foeId, v); };
   html(`<div class="hud"><div><span id="mename"></span><b><i></i></b><em class="gauge" role="img" aria-label="必殺量表"><i></i></em></div><div>${B.name}<b><i></i></b></div></div><div id="say"></div><section class="panel fight"><p class="tell"></p><div class="moves"></div><button class="quit" id="quit">先離開，下次再戰</button></section>`);
   on('#quit', home);
   const bars = ui.querySelectorAll('.hud b'), gb = ui.querySelector('.gauge'), say = $('#say'), panel = ui.querySelector('.panel'), tell = ui.querySelector('.tell'), mv = ui.querySelector('.moves');
@@ -185,19 +186,33 @@ async function battle() {
   const shout = (a, b = '', c = '') => { say.innerHTML = a ? `<div class="shout ${c}">${a}${b ? `<small>${b}</small>` : ''}</div>` : ''; };
   function enter(id) {
     fought.push(id); A = BEETLES[id]; H = heroStat(id, save.own[id], all, save.xp[id]); const b = bare(beetle(id)), h = new THREE.Group(); b.rotation.set(0, Math.PI / 2, 0); b.userData.mEly.emissiveIntensity = 0; h.add(b);
-    hp.me = max.me = H.hp; me = { g: h, b, dir: 1, x: -A.reach - .4, p: {} }; h.position.x = me.x * 1.8; put(h, g);
+    hp.me = max.me = H.hp; me = { g: h, b, dir: 1, x: -A.reach - .4, p: {}, c: .5 }; h.position.x = me.x * 1.8; put(h, g);
     const best = Math.max(...Object.values(H.pow)); $('#mename').textContent = A.name;
     mv.innerHTML = Object.entries(MOVES).map(([k, m]) => `<button data-v="${k}" style="background:${m.color}" class="${H.pow[k] === best ? 'fav' : ''}">${ICON[k]}${m.name}<small>贏${MOVES[m.beats].name}</small>${H.pow[k] === best ? '<em>拿手</em>' : ''}</button>`).join('') + `<button data-v="special" class="special" hidden>必殺技！<b>${SPECIALS[id].name}</b></button>`; draw();
   }
   const reach = f => (f === me ? A : B).reach, at = f => -f.dir * reach(f) * .82;
   const rest = d => { const s = [me, foe].map(f => ({ f, p: f.g.position.clone(), r: f.g.rotation.clone(), k: f.g.scale.x })); return anim(d, t => s.forEach(({ f, p, r, k }) => { const e = t * t * (3 - 2 * t), far = Math.abs(f.x - p.x); f.g.position.set(mix(p.x, f.x, e), p.y * (1 - e) + (far > reach(f) * 1.6 && f.g.visible ? Math.sin(t * Math.PI) * 2.2 : 0), p.z * (1 - e)); f.g.rotation.set(r.x * (1 - e), r.y * (1 - e), r.z * (1 - e)); f.g.scale.setScalar(mix(k, 1, e)); f.p.walk = t < 1 && far > .05 ? 1 : 0; f.p.crouch = f.p.nod = f.p.open = 0; })); };
-  const fall = async (L, w) => { const x0 = L.g.position.x, y0 = L.g.position.y, r0 = L.g.rotation.z, d = Math.sign(x0 - w.g.position.x) || -L.dir; w.p.crouch = w.p.nod = 0; await anim(1.1, t => { L.g.position.set(x0 + d * t * 3, y0 + Math.sin(t * 2.4) * 2 - t * t * 5, t * 2.5); L.g.rotation.z = r0 - d * t * 7; }); L.g.visible = false; };
+  // 翻過樹幹側邊掉下去，不會穿過樹
+  const fall = async (L, w) => {
+    const p = L.g.position, r = L.g.rotation, x0 = p.x, z0 = p.z, d = Math.sign(x0 - w.g.position.x) || -L.dir, ants = L === foe && foeId === 'ants', side = z0 < -.1 ? -1 : 1, D = ants ? 2.1 : 1.6, a0 = Math.asin(Math.min(.8, Math.abs(z0) / (2.7 + L.c))), spin = foeId === 'spider' && L === foe ? .8 : 1.7; let gone = false;
+    w.p.crouch = w.p.nod = 0; L.p.crouch = L.p.nod = L.p.open = 0; L.p.walk = ants ? 0 : 1;
+    // 鏡頭轉到側前方、往下帶，看得到整隻翻下去
+    const wide = innerWidth > innerHeight * .9; panel.classList.add('cine'); look({ w: wide ? 11 : 8, h: wide ? 5.4 : 6.4, e: .3, a: wide ? -.3 : -.62, tx: clamp(x0 + d * .3, -4, 4), ty: -.7, ease: .1 }); await wait(.25);
+    await anim(D, t => {
+      const s = Math.max(.001, t * D); if (!gone && s > EDGE) { gone = true; snd('wood', { power: .6 }); fx.chips(V(p.x, -1.1, side * 2.3), { power: .7, dir: d }); fx.leaves(5); }
+      if (ants) { L.p.over = s; return; }
+      const o = tumble(s, L.c, a0, spin); p.set(x0 + d * Math.min(1, s) * .8, o.y - L.c, side * o.z); r.x = side * o.roll;
+    });
+    L.g.visible = false; L.p.walk = 0; panel.classList.remove('cine'); aim(.09);
+  };
 
   g.visible = true; g.scale.setScalar(1); g.position.x = foe.x * 1.9; mv.inert = true; enter(team.shift());
   const aim = ease => { const wide = innerWidth > innerHeight * .9; look({ w: wide ? 11 : 6.8, h: wide ? 3.6 * (B.big || 1) : 4.1, e: .42, a: wide ? -.2 : -1.2, tx: 0, ty: wide && B.big ? .95 : .7, free: false, ...(ease ? { ease } : {}) }); };
   aim(); S.reaim = () => aim();
   if (globalThis.__test) __test.st = () => ({ me, foe, hp, max, honest: F.honest, gauge, round, wave, team: team.length, clock: S.clock, slow: S.slow, fill: v => { gauge = v; draw(); } });
-  S.tick = () => { poseBeetle(me.b, S.clock, me.p); poseFoe(fb, S.clock + 1, foe.p); };
+  // 翻滾時以身體中心為軸（c 是中心高度），翻過來背才不會陷進樹皮
+  const pv = new THREE.Vector3(), pq = new THREE.Quaternion(), pivot = f => f.b.position.set(0, -f.c, 0).add(pv.set(0, f.c, 0).applyQuaternion(pq.copy(f.g.quaternion).invert()));
+  S.tick = () => { pivot(me); pivot(foe); poseBeetle(me.b, S.clock, me.p); poseFoe(fb, S.clock + 1, foe.p); };
   snd(foeId); hum(.35); shout(B.boss ? '魔王出現！' : '保護家園！', B.intro); tell.textContent = '看對手的動作，選能贏牠的招式'; await rest(1.2); await wait(1);
   // 回合結尾：有人倒下就換隊友接力；分出勝負傳回 true
   const over = async () => {
@@ -335,7 +350,7 @@ async function battle() {
         F3.set(mix(f0 + w * .7, m0 + reach(me) * .9, t * t), mix(top, .5, t * t) + (fly ? 0 : Math.sin(t * Math.PI) * 2), 0); if (t > 0 && !go) { go = true; snd('dash', { pan: .4 }); }
       });
       S.slow = 1; const x1 = F3.x, y1 = F3.y;
-      if (ok && !fly) { snd('miss'); await anim(.4, t => { me.g.position.set(m0 + t * .3, Math.sin(t * Math.PI) * .7, t * 1.9); F3.set(x1 - t * 1.1, y1 * (1 - t), 0); foe.g.rotation.z = Math.sin(t * Math.PI) * .5; }); fx.dust(V(F3.x, .1)); snd('land'); }
+      if (ok && !fly) { snd('miss'); await anim(.4, t => { const z = t * 1.9; me.g.position.set(m0 + t * .3, Math.sin(t * Math.PI) * .7 + Math.sqrt(7.29 - z * z) - 2.7, z); me.g.rotation.x = Math.asin(z / 2.7); F3.set(x1 - t * 1.1, y1 * (1 - t), 0); foe.g.rotation.z = Math.sin(t * Math.PI) * .5; }); fx.dust(V(F3.x, .1)); snd('land'); }
       else if (ok) { S.slow = .2; S.punch = 1; await real(.1); S.slow = 1; await strike(me, foe, 'lift', true); }
     }
     foe.p.walk = foe.p.crouch = foe.p.nod = 0; hum(.35); panel.classList.remove('cine');
