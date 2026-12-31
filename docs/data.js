@@ -28,24 +28,70 @@ export const BEETLES = {
 
 // 依序出場的反派。tell：出招前的動作提示
 export const FOES = {
-  ants:      { name: '螞蟻大軍', latin: 'Formicidae', kind: '昆蟲，6 隻腳', reach: 2.1, big: 1.2, hp: 80, pow: { ram: 24, lift: 20, hold: 21 },
+  ants:      { name: '螞蟻大軍', latin: 'Formicidae', kind: '昆蟲，6 隻腳', reach: 2.1, big: 1.2, hp: 195, pow: { ram: 24, lift: 20, hold: 21 },
     intro: '一大群螞蟻聞到樹液，排隊衝過來了！',
     facts: ['螞蟻會留下氣味當路標，叫同伴一起來搬食物。', '牠們會搬走死掉的蟲和掉落的種子，是森林的清潔隊。'],
     tell: { ram: ['螞蟻排成一列，準備往前衝'], lift: ['螞蟻壓低身體，想鑽到你肚子下'], hold: ['螞蟻互相勾住，結成一團'] } },
-  spider:    { name: '跳蛛', latin: 'Salticidae', kind: '蛛形類，8 隻腳，不是昆蟲', reach: 2.5, big: 1.3, hp: 100, pow: { ram: 29, lift: 25, hold: 22 },
+  spider:    { name: '跳蛛', latin: 'Salticidae', kind: '蛛形類，8 隻腳，不是昆蟲', reach: 2.5, big: 1.3, hp: 205, pow: { ram: 29, lift: 25, hold: 22 },
     intro: '毛茸茸的小獵人，睜著大眼睛跳過來了！',
     facts: ['牠有 8 隻眼睛，正面兩顆特別大，看東西很清楚。', '牠不結網抓蟲，是看準獵物直接跳過去。起跳前會先黏一條絲，像安全繩一樣。'],
     tell: { ram: ['蜘蛛後腳一縮，準備撲過來'], lift: ['蜘蛛身體壓得很低，毒牙往下探'], hold: ['蜘蛛八隻腳張開，牢牢踩住樹皮'] } },
-  centipede: { name: '大蜈蚣', latin: 'Scolopendra subspinipes', kind: '多足類，不是昆蟲', reach: 2.5, big: 1.5, zoom: 1.9, mid: 1.5, hp: 115, pow: { ram: 26, lift: 25, hold: 32 },
+  centipede: { name: '大蜈蚣', latin: 'Scolopendra subspinipes', kind: '多足類，不是昆蟲', reach: 2.5, big: 1.5, zoom: 1.9, mid: 1.5, hp: 215, pow: { ram: 26, lift: 25, hold: 32 },
     intro: '樹皮下鑽出好多隻腳，大蜈蚣來了！',
     facts: ['牠有 21 對腳，每一節身體長一對。', '頭邊的毒爪是第一對腳變成的，被咬會很痛，看到不要用手碰。'],
     tell: { ram: ['蜈蚣縮起身體，像彈簧一樣要往前衝'], lift: ['蜈蚣把頭壓低，想鑽到你下面'], hold: ['蜈蚣所有的腳都扣進樹皮'] } },
-  hornet:    { name: '大黃蜂', latin: 'Vespa mandarinia', kind: '昆蟲，6 隻腳', boss: true, reach: 2.55, big: 1.6, zoom: 1.4, hp: 140, pow: { ram: 33, lift: 30, hold: 27 },
+  hornet:    { name: '大黃蜂', latin: 'Vespa mandarinia', kind: '昆蟲，6 隻腳', boss: true, reach: 2.55, big: 1.6, zoom: 1.4, hp: 240, pow: { ram: 33, lift: 30, hold: 27 },
     intro: '最強的對手！大黃蜂也想獨占樹液！',
     facts: ['牠是虎頭蜂的一種，正式名字叫中華大虎頭蜂，會聚在樹液旁趕走別的虎頭蜂。', '看到虎頭蜂或蜂窩，不揮手、不大叫，安靜離開。如果被一群追，護住頭快跑，找大人幫忙。', '牠會捕捉很多昆蟲，幫森林維持平衡。'],
     tell: { ram: ['大黃蜂往後飛高，準備俯衝'], lift: ['大黃蜂壓低身體，想從下面攻擊'], hold: ['大黃蜂降落，六隻腳抓緊樹皮'] } },
 };
 export const WAVES = ['ants', 'spider', 'centipede', 'hornet'];
+
+// 必殺技：名字，加一句真實行為
+export const SPECIALS = {
+  kabuto:   { name: '犄角過肩摔', real: '真的獨角仙會把長角伸到對手肚子下，整隻撬起來甩出去' },
+  titanus:  { name: '鐵顎緊鎖', real: '真的扁鍬形蟲大顎又粗又壯，夾住就不輕易放開' },
+  siva:     { name: '長牙勾摔', real: '真的鬼豔鍬形蟲會用又長又彎的大顎，勾住對手抬離樹幹' },
+  hercules: { name: '雙角夾擊', real: '真的長戟大兜蟲會用上下兩支角，像夾子一樣把對手夾起來' },
+};
+
+// 獎章：mark 是獎章上的字，how 是拿到的方法
+export const MEDALS = {
+  special: { mark: '必', name: '必殺初體驗', how: '第一次放出必殺技' },
+  aim:     { mark: '準', name: '神準時機', how: '看準時機成功 10 次' },
+  tug:     { mark: '力', name: '大力士', how: '平手連打贏 5 次' },
+  quiz:    { mark: '博', name: '昆蟲小博士', how: '連續答對 5 題' },
+  safe:    { mark: '安', name: '全員平安', how: '帶隊友出戰，沒有人倒下就贏' },
+  foes:    { mark: '探', name: '森林偵探', how: '四種對手都遇到過' },
+  heroes:  { mark: '聚', name: '甲蟲大集合', how: '四種甲蟲都變身成功' },
+  cards:   { mark: '卡', name: '小卡收藏家', how: '四張進化小卡都掃過' },
+  home:    { mark: '守', name: '家園守護者', how: '四種對手都擋下來，守住一輪' },
+  stars:   { mark: '星', name: '滿天星', how: '每一關都拿到 3 顆星' },
+  level5:  { mark: '長', name: '快快長大', how: '一隻甲蟲升到 5 級' },
+  level10: { mark: '王', name: '甲蟲王者', how: '一隻甲蟲升到 10 級' },
+};
+
+// ---------- 數值規則（遊戲和平衡測試共用這一份） ----------
+// 三招同時出＝平手連打；衝鋒時看準時機＝會心一擊或擋下來；必殺量表滿 100 就能放必殺技
+export const RULE = {
+  boost: 1.5, crit: 1.5, block: .5, special: 2, quizHp: 25,
+  gauge: { hit: 22, good: 10, quiz: 25, tug: 24, hurt: 12 },
+  tug: { sec: 2.5, tap: .13, head: .25, dmg: .7, hurt: 10 },                // 每點一下前進多少；看準時機先領先多少；贏了的傷害倍率；輸了扣多少
+};
+export const LEVELS = 10, need = l => 25 + l * 15;                          // 從 l 級升下一級要的經驗
+export function level(xp = 0) { let l = 1; while (l < LEVELS && xp >= need(l)) xp -= need(l++); return { l, xp, need: l < LEVELS ? need(l) : 0 }; }
+export const XPMAX = Array.from({ length: LEVELS - 1 }, (_, i) => need(i + 1)).reduce((a, b) => a + b);
+export const xpGain = (won, wave) => won ? 40 + wave * 10 : 20;             // 輸了也會長大
+export function heroStat(id, card, all, xp) {
+  const A = BEETLES[id], st = STAGES[card] || STAGES.adult, up = level(xp).l - 1, pow = {};
+  for (const m in MOVES) pow[m] = A.pow[m] + up + (all || st.move === m ? 6 : 0);
+  return { hp: A.hp + up * 3 + (all ? 15 : st.hp || 0), pow };
+}
+// 對手：隊友越多、守住越多輪，就越強；越後面假動作越多
+export function foeStat(wave, lap, team) {
+  const B = FOES[WAVES[wave]], k = Math.min(8, lap), t = team - 1;
+  return { hp: Math.round(B.hp * (1 + t * .22) + k * 16), force: 1.8 * (1 + t * .4) + k * .05, honest: Math.max(.45, [.85, .75, .65, .5][wave] - k * .05), pull: [.32, .38, .44, .5][wave] + k * .015 };
+}
 
 // a[0] 是正確答案，畫面上會自動打亂
 export const QUIZ = [

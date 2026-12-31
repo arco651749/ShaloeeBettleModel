@@ -1,6 +1,6 @@
 // 反派：螞蟻大軍、蜘蛛、蜈蚣、大黃蜂。同樣頭朝 +Z、腳底 y=0。
 import * as THREE from './vendor/three.module.min.js';
-import { blob, tube, shell } from './beetles.js';
+import { blob, tube, shell } from './tools.js';
 const put = (p, g, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; p.add(o); return o; };
 const both = f => { f(1); f(-1); };
 const mir = (pts, s) => pts.map(([x, y, z]) => [x * s, y, z]);
