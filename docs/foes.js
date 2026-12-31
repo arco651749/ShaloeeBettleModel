@@ -1,6 +1,6 @@
 // 反派：螞蟻大軍、蜘蛛、蜈蚣、魔花螳螂、大黃蜂。同樣頭朝 +Z、腳底 y=0。
 import * as THREE from './vendor/three.module.min.js';
-import { blob, tube, spow, bell, h3, n3, tumble } from './tools.js';
+import { blob, tube, spow, bell, h3, n3 } from './tools.js';
 const put = (p, g, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; p.add(o); return o; };
 const both = f => { f(1); f(-1); };
 const mir = (pts, s) => pts.map(([x, y, z]) => [x * s, y, z]);
@@ -215,20 +215,19 @@ function ants() {
     return Object.assign(a, { i, s, side: i % 3 - 1, speed: R(.75, 1.5), react: R(0, 1), k: R(0, 9), yaw: R(-.5, .5), v: 0, wait: 0, think: 0, rear: 0, up: 0, mode: '', x: 0, z: 0, gx: 0, gz: 0 }); });
   root.add(pack);
   // 依對戰狀態挑目的地：平常四處亂走、要衝時排隊、要鑽時壓低散開、要抓時擠成一團、進攻時正面加兩側包抄
-  const goal = (a, m) => { const [x, z] = m === 'rush' ? (a.side ? [a.side * R(.9, 1.7), R(-.6, 2.4)] : [R(-.7, .7), R(-.6, 2)]) : m === 'line' ? [R(-.3, .3) + (a.i % 2 - .5) * .7, 1.2 - a.i * .3 + R(-.15, .15)] : m === 'low' ? [R(-1.6, 1.6), R(-2.4, 1.4)] : m === 'clump' ? [R(-1.15, 1.15), R(-2, 1)] : [R(-1.6, 1.6), R(-3.4, 1.2)]; a.gx = x; a.gz = z; };
+  const goal = (a, m) => { const [x, z] = m === 'leave' ? [R(-1.5, 1.5), -40] : m === 'rush' ? (a.side ? [a.side * R(.9, 1.7), R(-.6, 2.4)] : [R(-.7, .7), R(-.6, 2)]) : m === 'line' ? [R(-.3, .3) + (a.i % 2 - .5) * .7, 1.2 - a.i * .3 + R(-.15, .15)] : m === 'low' ? [R(-1.6, 1.6), R(-2.4, 1.4)] : m === 'clump' ? [R(-1.15, 1.15), R(-2, 1)] : [R(-1.6, 1.6), R(-3.4, 1.2)]; a.gx = x; a.gz = z; };
   const ax = new THREE.Vector3(), X = new THREE.Vector3(1, 0, 0), yq = new THREE.Quaternion(), zq = new THREE.Quaternion(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0); let last = -9;
-  return { root, pose(t, { walk, crouch, nod, over = 0 }) {
-    if (!over) for (const a of team) a.w0 = null;
+  return { root, pose(t, { walk, crouch, nod, leave = 0 }) {
     if (Math.abs(t - last) > 1) for (const a of team) { a.x = R(-1.5, 1.5); a.z = R(-3.6, .6) ; a.mode = ''; }          // 剛登場：從後面陸續湧上來
     // 被打飛時整群不一起翻：抵消外層的旋轉和高度，改由每隻自己決定飛多高、怎麼滾
     const box = root.parent, hy = box ? box.position.y : 0; yq.copy(root.quaternion); zq.setFromAxisAngle(ax.set(0, 0, 1), box ? -box.rotation.z : 0);
     pack.quaternion.copy(yq).invert().multiply(zq).multiply(yq); pack.position.set(0, -hy, 0).applyQuaternion(zq).applyQuaternion(yq.invert()); pack.updateWorldMatrix(true, false);
-    const dt = Math.min(.05, Math.max(0, t - last)), e = pack.matrixWorld.elements, mode = walk > .5 ? 'rush' : crouch > .9 ? 'low' : crouch > .5 ? 'clump' : nod > .1 ? 'line' : 'mill'; last = t;
+    const dt = Math.min(.05, Math.max(0, t - last)), e = pack.matrixWorld.elements, mode = leave ? 'leave' : walk > .5 ? 'rush' : crouch > .9 ? 'low' : crouch > .5 ? 'clump' : nod > .1 ? 'line' : 'mill'; last = t;
     for (const a of team) {
       if (a.next !== mode) { a.next = mode; a.think = a.react * (mode === 'rush' ? .25 : .8); }
       if (a.mode !== mode && (a.think -= dt) <= 0) { a.mode = mode; a.wait = 0; goal(a, mode); }
-      const dx = a.gx - a.x, dz = a.gz - a.z, d = Math.hypot(dx, dz), rush = a.mode === 'rush'; let v = 0, face = Math.sin(a.i * 2.4 + t * .7 * a.speed) * .35;
-      if (d > .12 && a.wait <= 0) { const back = dz < -.15; face = Math.atan2(back ? -dx : dx, back ? -dz : dz); v = (back ? -.6 : 1) * a.speed * (rush ? 2.6 : 1.15) * Math.max(.15, Math.cos(wrap(face - a.yaw))) * Math.min(1, .35 + d); a.rear = 0; if (Math.random() < dt * .35 && !rush) a.wait = R(.15, .6); }
+      const dx = a.gx - a.x, dz = a.gz - a.z, d = Math.hypot(dx, dz), rush = a.mode === 'rush', home = a.mode === 'leave'; let v = 0, face = Math.sin(a.i * 2.4 + t * .7 * a.speed) * .35;
+      if (d > .12 && a.wait <= 0) { const back = dz < -.15 && !home; face = Math.atan2(back ? -dx : dx, back ? -dz : dz); v = (back ? -.6 : 1) * a.speed * (rush ? 2.6 : home ? 4 : 1.15) * Math.max(.15, Math.cos(wrap(face - a.yaw))) * Math.min(1, .35 + d); a.rear = 0; if (Math.random() < dt * .35 && !rush && !home) a.wait = R(.15, .6); }
       else { if (a.wait <= 0) { a.wait = R(.2, 1.6) * (rush ? .2 : 1); a.rear = Math.random() < .3 ? 1 : 0; goal(a, a.mode || 'mill'); } a.wait -= dt; }
       a.v += (v - a.v) * Math.min(1, dt * 9); a.yaw += Math.max(-dt * 6, Math.min(dt * 6, wrap(face - a.yaw))) ; a.x += Math.sin(a.yaw) * a.v * dt; a.z += Math.cos(a.yaw) * a.v * dt; a.up += (a.rear - a.up) * Math.min(1, dt * 7);
       a.k += (a.v * 9 / a.s + walk * 9 * a.speed) * dt;
@@ -239,12 +238,7 @@ function ants() {
       a.g.position.set(a.x, Math.sqrt(7.29 - w * w) - 2.7, a.z); a.g.quaternion.setFromAxisAngle(ax.set(e[0], 0, e[8]).normalize(), Math.asin(w / 2.7)).multiply(q.setFromAxisAngle(Y, a.yaw));
       if (Math.abs(hy) < .02) { a.fly = Math.random() < .4 ? 0 : R(.4, 1.5); a.spin = R(-2.6, 2.6); a.out = R(-.6, .6); }
       else { const f = hy > 0 ? hy * a.fly : hy * (.6 + a.react * .6); a.g.position.y += f + .6 * a.s * Math.min(1, Math.abs(f * a.spin) * 1.2); a.g.position.x += f * a.out; a.g.quaternion.multiply(q.setFromAxisAngle(X, f * a.spin)); }
-      if (over) {                                                              // 打輸了：各自從離自己近的一側，先後翻下樹
-        if (a.w0 == null) { a.w0 = w; a.edge = Math.sign(w) || 1; }
-        const o = tumble(Math.max(0, over - a.react * .5), 0, Math.asin(Math.min(1, Math.abs(a.w0) / 2.7)), 1 + a.react), k = a.x * e[0] + a.z * e[8], z = a.edge * o.z;
-        a.g.position.set(k * e[0] + z * e[2], o.y, k * e[8] + z * e[10]); a.g.quaternion.setFromAxisAngle(ax.set(e[0], 0, e[8]).normalize(), a.edge * o.roll).multiply(q.setFromAxisAngle(Y, a.yaw));
-      }
-      const m = over ? 1 : Math.min(1, Math.abs(a.v) * .8 + walk * .7);
+      const m = Math.min(1, Math.abs(a.v) * .8 + walk * .7);
       a.legs.forEach((l, i) => { l.g.rotation.y = Math.sin(a.k + l.ph) * .34 * m; l.g.rotation.z = l.s * (crouch * .13 + Math.max(0, l.s * Math.cos(a.k + l.ph)) * .18 * m + (i < 2 ? a.up * (.5 + Math.sin(t * 9 + a.i + i) * .15) : 0)); });
       a.b.position.y = .3 - crouch * .06 + a.up * .1 + Math.abs(Math.sin(a.k)) * .015 * m; a.b.rotation.x = -nod * .3 * a.react - a.up * .42;
       a.h.rotation.set(.12 + Math.sin(t * (1.5 + a.speed) + a.i) * .1 - nod * .25, Math.sin(t * (1 + a.react) + a.i * 2) * .28, 0);
@@ -298,13 +292,16 @@ function centipede() {
   });
   put(H, ao(mottle(merge(parts), .16, 11), [[0, -.1, 0, .17, .5], [.27, -.1, .06, .09, .5], [-.27, -.1, .06, .09, .5]], .35), chitin({ scale: [11, 11, 11], bump: .16, grain: .7, roughness: .36, glow: .12, specularColor: '#ffd2a6' }));
   let last = 0, ph = .7, w = 0; const P = Array.from({ length: N + 2 }, () => new THREE.Vector3());
-  return { root, pose(t, { walk, crouch, nod, over = 0 }) {
+  return { root, pose(t, { walk, crouch, nod, leave = 0 }) {
     const dt = Math.min(.05, Math.max(0, t - last)); last = t; w += (walk - w) * Math.min(1, dt * 8); ph += dt * (w * 7 + .35);
     // 身體沿弧線等距排列，整條彎成 S 形
-    const uy = root.matrixWorld.elements[5], lift = over ? Math.max(0, 1 - over * 3) : Math.min(1, Math.max(0, (uy - .55) / .4));      // 被翻倒時頭放平，才不會插進樹裡
+    const uy = root.matrixWorld.elements[5], go = Math.min(1, leave * 2), lift = Math.min(1, Math.max(0, (uy - .55) / .4)) * (1 - go * .8);      // 被翻倒時頭放平，才不會插進樹裡
     let x = 0, z = 0, sx = 0; const A = .5 - w * .16;
     for (let i = 0; i < N + 2; i++) { const a = A * Math.sin(i * .4 - ph) * Math.min(1, .35 + i / 8), up = Math.max(0, 1 - i / 9) ** 1.6 * (1.15 + nod * .4 - crouch * .6 + Math.sin(t * 1.1) * .05) * lift; P[i].set(x, .25 + up, z); sx += x; x -= Math.sin(a) * GAP; z -= Math.cos(a) * GAP; }
-    const cx = sx / (N + 2), cz = 1; for (const p of P) { p.x -= cx; p.z += cz; p.y -= drop(root, p.x * S, p.z * S) / S * uy; }
+    if (leave) P.forEach((p, i) => {                                            // 離開：頭先繞半圈掉頭，後面每一節沿著同一條路跟上
+      const r = .42, s = leave - i * GAP, a = Math.min(Math.PI, Math.max(0, s / r)), wave = .1 * Math.sin(i * .55 - ph);
+      p.x += (r * (1 - Math.cos(a)) - r * Math.min(1, leave / 1.3) + wave - p.x) * go; p.z += ((s < 0 ? s : s < r * Math.PI ? r * Math.sin(a) : r * Math.PI - s) - p.z) * go; });
+    const cx = sx / (N + 2) * (1 - go), cz = 1; for (const p of P) { p.x -= cx; p.z += cz; p.y -= drop(root, p.x * S, p.z * S) / S * uy; }
     const aim = (o, p, q) => { o.position.copy(p); const dx = q.x - p.x, dy = q.y - p.y, dz = q.z - p.z; o.rotation.set(-Math.atan2(dy, Math.hypot(dx, dz)), Math.atan2(dx, dz), 0, 'YXZ'); };
     aim(H, P[0], P[0].clone().multiplyScalar(2).sub(P[1])); H.rotation.x = H.rotation.x * .15 + .12 + crouch * .08; H.rotation.y += Math.sin(t * 1.5) * .1;
     seg.forEach((s, i) => { aim(s.g, P[i + 1], P[i]); s.legs.forEach((l, j) => { const k = ph * 2.4 - i * .75 + j * 2.6, sg = j ? -1 : 1; if (i === N - 1) l.rotation.y = -sg * (.05 + Math.sin(t * 1.3 + j) * .06); else { l.rotation.y = Math.sin(k) * (.1 + w * .3) - sg * .12; l.rotation.z = sg * Math.max(0, sg * Math.cos(k)) * .2 * w; } });
@@ -522,18 +519,19 @@ function mantis() {
   }));
   // 三種前腳姿勢：張開威嚇、收在胸前、往前揮抓 → [基節前後, 基節外張, 腿節前後, 腿節外張, 脛節收合]
   const SHOW = [.05, -1.12, 0, .84, 2.55], FOLD = [1.95, -.3, -2.2, .1, 2.75], GRAB = [1.35, -.42, .15, .5, 1.15], A = [0, 0, 0, 0, 0]; let last = 0, sh = 1, gr = 0, w = 0;
-  return { root, pose(t, { walk, crouch, nod, over = 0 }) {
+  return { root, pose(t, { walk, crouch, nod, leave = 0 }) {
     const dt = Math.min(.05, Math.max(0, t - last)), e = Math.abs(t - last) > 1 ? 1 : Math.min(1, dt * 11); last = t; w += (walk - w) * e;
-    gr += (Math.min(1, Math.max(0, nod * 1.8 - .75, (crouch - .8) * 4)) - gr) * Math.min(1, e * 2); sh += ((over ? .25 : 1 - step(.25, .7, crouch)) - sh) * e;                          // 前揮要快，張開慢一點
+    gr += (Math.min(1, Math.max(0, nod * 1.8 - .75, (crouch - .8) * 4)) - gr) * Math.min(1, e * 2); sh += ((leave ? 0 : 1 - step(.25, .7, crouch)) - sh) * e;                          // 前揮要快，張開慢一點
     const wide2 = Math.max(0, -nod), sway = Math.sin(t * 1.35);
     b.position.y = -S * (.2 * step(.3, 1, crouch)) + Math.sin(t * 2.1) * .015; th.rotation.set(.42 + gr * .5 + .25 * step(.4, 1, crouch) - wide2 * .38 + w * .12 + Math.sin(t * 1.9) * .02, sway * .07, sway * .06); h.rotation.set(-.3 - gr * .35 + wide2 * .3, Math.sin(t * .8) * .22 * (1 - gr), -sway * .12);
-    for (const a of arms) { for (let i = 0; i < 5; i++) A[i] = (FOLD[i] + (SHOW[i] - FOLD[i]) * sh) * (1 - gr) + GRAB[i] * gr; const q = Math.sin(t * 2.3 + a.s) * .035 + (over ? Math.sin(t * 17 + a.s * 2) * .4 : 0);
+    for (const a of arms) { for (let i = 0; i < 5; i++) A[i] = (FOLD[i] + (SHOW[i] - FOLD[i]) * sh) * (1 - gr) + GRAB[i] * gr; const q = Math.sin(t * 2.3 + a.s) * .035;
       a.cx.rotation.set(A[0] + q, 0, a.s * (A[1] - wide2 * .18 + q)); a.fe.rotation.set(A[2], 0, a.s * (A[3] + q + wide2 * .1)); a.ti.rotation.z = a.s * (A[4] + q); }
-    const o = (over ? .1 : .25 + sh * .75) * (1 - gr * .35) + wide2 * .15; for (const g of wings) g.g.rotation.set(o * (.78 + g.back * .02) + .06 + Math.sin(t * 2.7) * .02 * o, -g.s * o * (.55 + g.back * .3), g.s * o * .25);
+    const o = (.25 + sh * .75) * (1 - gr * .35) + wide2 * .15, fl = Math.min(1, leave), beat = Math.sin(t * 34); for (const g of wings) g.g.rotation.set(mix1(o * (.78 + g.back * .02) + .06 + Math.sin(t * 2.7) * .02 * o, .12, fl), -g.s * mix1(o * (.55 + g.back * .3), 1.3 - g.back * .3, fl), g.s * mix1(o * .25, .3 + beat * .75, fl), leave ? 'ZYX' : 'XYZ');       // 飛的時候以身體為軸上下拍
     ab.rotation.x = -.05 + sh * .16 + Math.sin(t * 1.7) * .03; legs.forEach(l => { const k = t * 9 + l.ph; l.g.rotation.set(Math.sin(k) * .16 * w, 0, l.s * Math.max(0, Math.cos(k)) * .12 * w + l.s * .1 * step(.3, 1, crouch)); });
   } };
 }
 
+const mix1 = (a, b, t) => a + (b - a) * t;
 const MAKE = { ants, spider, centipede, mantis, hornet };
 export function makeFoe(id) { const { root, pose } = MAKE[id](); root.userData = { id, pose }; pose(0, { walk: 0, crouch: 0, nod: 0 }); return root; }
-export const poseFoe = (o, t, { walk = 0, crouch = 0, nod = 0, over = 0 } = {}) => o.userData.pose(t, { walk, crouch, nod, over });
+export const poseFoe = (o, t, { walk = 0, crouch = 0, nod = 0, leave = 0 } = {}) => o.userData.pose(t, { walk, crouch, nod, leave });
