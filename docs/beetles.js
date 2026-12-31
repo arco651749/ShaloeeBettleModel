@@ -277,9 +277,9 @@ function hercMap(E) {
 const P = {
   kabuto: { y: .43, hz: .9, hy: -.02, body: '#1d0b06', tip: '#0d0504', pron: '#2c110a', leg: '#1a0a06', hair: '#a8672a', rough: .5, coat: .32, coatR: .38,
     e: { z0: .4, L: 1.27, W: .555, H: .375, yb: -.03, ex: 1, ey: .92 }, wing: .4, foot: 1 },
-  titanus: { y: .42, hz: .82, hy: .0, body: '#140e0b', tip: '#0c0807', pron: '#17100d', leg: '#0b0908', hair: '#8a5a24', rough: .44, coat: .55, coatR: .28,
+  titanus: { y: .42, hz: .82, hy: .0, body: '#140e0b', tip: '#0c0807', pron: '#17100d', leg: '#0b0908', hair: '#8a5a24', rough: .62, coat: .16, coatR: .5,
     e: { z0: .3, L: 1.3, W: .525, H: .355, yb: -.03, ex: .95, ey: .84, m: .5, e: 2.2, front: .88 }, wing: .3, foot: 1 },
-  siva: { y: .44, hz: .84, hy: -.01, body: '#0f0b0a', tip: '#080606', pron: '#110c0b', leg: '#0f0b0a', hair: '#8a5a24', rough: .24, coat: .95, coatR: .1,
+  siva: { y: .44, hz: .84, hy: -.01, body: '#0f0b0a', tip: '#080606', pron: '#110c0b', leg: '#0f0b0a', hair: '#8a5a24', rough: .56, coat: .22, coatR: .45,
     e: { z0: .32, L: 1.3, W: .6, H: .39, yb: -.03, ex: 1, ey: .92, m: .5, e: 2.1, front: .87 }, wing: .4, foot: 1.03 },
   hercules: { y: .47, hz: .94, hy: -.09, body: '#090706', tip: '#060404', pron: '#0a0807', leg: '#0a0807', hair: '#c98a34', rough: .4, coat: .55, coatR: .26,
     e: { z0: .4, L: 1.3, W: .575, H: .4, yb: -.03, ex: 1, ey: .9 }, wing: .4, foot: 1.04 },

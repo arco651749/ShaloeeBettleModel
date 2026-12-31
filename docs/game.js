@@ -172,9 +172,9 @@ const flash = async () => { const f = $('#flash'); await anim(.18, t => { f.styl
 
 // 展示台上的單隻甲蟲
 function pedestal(id, dark) {
-  place('log'); const foe = FOES[id], b = foe ? foeOf(id) : beetle(id), h = new THREE.Group(), off = foe ? 0 : (2 - BEETLES[id].reach - 1) * .5;
+  place('log'); const foe = FOES[id], b = foe ? foeOf(id) : beetle(id), h = new THREE.Group(), off = foe ? foe.mid || 0 : (2 - BEETLES[id].reach - 1) * .5;
   b.position.set(0, 0, off); b.rotation.set(0, 0, 0); h.add(b); h.rotation.y = .65; put(h);
-  look({ w: foe ? 5.1 : BEETLES[id].reach + 2.1, h: 3.3, e: .42, a: 0, ty: .55, free: true });
+  look({ w: foe ? 5.1 * (foe.zoom || foe.big || 1) : BEETLES[id].reach + 2.1, h: 3.3 * (foe?.big || 1), e: .42, a: 0, ty: .55, free: true });
   if (!foe) b.userData.mEly.emissiveIntensity = 0;
   b.traverse(o => { if (o.isMesh) { o.userData.m ||= o.material; o.material = dark ? shade : o.userData.m; } });
   tick = dt => { h.rotation.y = .65 + Math.sin(clock * .35) * .9; (foe ? poseFoe : poseBeetle)(b, clock); };
@@ -289,7 +289,7 @@ async function battle() {
   const fall = async (L, w) => { const x0 = L.g.position.x, y0 = L.g.position.y, r0 = L.g.rotation.z; w.p.crouch = w.p.nod = 0; await anim(1.1, t => { L.g.position.set(x0 - L.dir * t * 3, y0 + Math.sin(t * 2.4) * 2 - t * t * 5, t * 2.5); L.g.rotation.z = r0 + L.dir * t * 7; }); L.g.visible = false; };
 
   g.visible = true; g.position.x = foe.x * 1.9; mv.inert = true; enter(team.shift());
-  const aim = () => { const wide = innerWidth > innerHeight * .9; look({ w: wide ? 11 : 6.8, h: wide ? 3.6 : 4.1, e: .42, a: wide ? -.2 : -1.2, ty: .7, free: false }); };
+  const aim = () => { const wide = innerWidth > innerHeight * .9; look({ w: wide ? 11 : 6.8, h: wide ? 3.6 * (B.big || 1) : 4.1, e: .42, a: wide ? -.2 : -1.2, ty: wide && B.big ? .95 : .7, free: false }); };
   aim(); reaim = aim;
   tick = () => { poseBeetle(me.b, clock, me.p); poseFoe(fb, clock + 1, foe.p); };
   shout(B.boss ? '魔王出現！' : '保護家園！', B.intro); tell.textContent = '看對手的動作，選能贏牠的招式'; await rest(1.2); await wait(1);

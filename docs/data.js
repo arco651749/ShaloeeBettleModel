@@ -28,19 +28,19 @@ export const BEETLES = {
 
 // 依序出場的反派。tell：出招前的動作提示
 export const FOES = {
-  ants:      { name: '螞蟻大軍', latin: 'Formicidae', kind: '昆蟲，6 隻腳', reach: 1.75, hp: 80, pow: { ram: 24, lift: 20, hold: 21 },
+  ants:      { name: '螞蟻大軍', latin: 'Formicidae', kind: '昆蟲，6 隻腳', reach: 2.1, big: 1.2, hp: 80, pow: { ram: 24, lift: 20, hold: 21 },
     intro: '一大群螞蟻聞到樹液，排隊衝過來了！',
     facts: ['螞蟻會留下氣味當路標，叫同伴一起來搬食物。', '牠們會搬走死掉的蟲和掉落的種子，是森林的清潔隊。'],
     tell: { ram: ['螞蟻排成一列，準備往前衝'], lift: ['螞蟻壓低身體，想鑽到你肚子下'], hold: ['螞蟻互相勾住，結成一團'] } },
-  spider:    { name: '跳蛛', latin: 'Salticidae', kind: '蛛形類，8 隻腳，不是昆蟲', reach: 1.9, hp: 100, pow: { ram: 29, lift: 25, hold: 22 },
+  spider:    { name: '跳蛛', latin: 'Salticidae', kind: '蛛形類，8 隻腳，不是昆蟲', reach: 2.5, big: 1.3, hp: 100, pow: { ram: 29, lift: 25, hold: 22 },
     intro: '毛茸茸的小獵人，睜著大眼睛跳過來了！',
     facts: ['牠有 8 隻眼睛，正面兩顆特別大，看東西很清楚。', '牠不結網抓蟲，是看準獵物直接跳過去。起跳前會先黏一條絲，像安全繩一樣。'],
     tell: { ram: ['蜘蛛後腳一縮，準備撲過來'], lift: ['蜘蛛身體壓得很低，毒牙往下探'], hold: ['蜘蛛八隻腳張開，牢牢踩住樹皮'] } },
-  centipede: { name: '大蜈蚣', latin: 'Scolopendra subspinipes', kind: '多足類，不是昆蟲', reach: 2.05, hp: 115, pow: { ram: 26, lift: 25, hold: 32 },
+  centipede: { name: '大蜈蚣', latin: 'Scolopendra subspinipes', kind: '多足類，不是昆蟲', reach: 2.5, big: 1.5, zoom: 1.9, mid: 1.5, hp: 115, pow: { ram: 26, lift: 25, hold: 32 },
     intro: '樹皮下鑽出好多隻腳，大蜈蚣來了！',
     facts: ['牠有 21 對腳，每一節身體長一對。', '頭邊的毒爪是第一對腳變成的，被咬會很痛，看到不要用手碰。'],
     tell: { ram: ['蜈蚣縮起身體，像彈簧一樣要往前衝'], lift: ['蜈蚣把頭壓低，想鑽到你下面'], hold: ['蜈蚣所有的腳都扣進樹皮'] } },
-  hornet:    { name: '大黃蜂', latin: 'Vespa mandarinia', kind: '昆蟲，6 隻腳', boss: true, reach: 2.1, hp: 140, pow: { ram: 33, lift: 30, hold: 27 },
+  hornet:    { name: '大黃蜂', latin: 'Vespa mandarinia', kind: '昆蟲，6 隻腳', boss: true, reach: 2.55, big: 1.6, zoom: 1.4, hp: 140, pow: { ram: 33, lift: 30, hold: 27 },
     intro: '最強的對手！大黃蜂也想獨占樹液！',
     facts: ['牠是虎頭蜂的一種，正式名字叫中華大虎頭蜂，會聚在樹液旁趕走別的虎頭蜂。', '看到虎頭蜂或蜂窩，不揮手、不大叫，安靜離開。如果被一群追，護住頭快跑，找大人幫忙。', '牠會捕捉很多昆蟲，幫森林維持平衡。'],
     tell: { ram: ['大黃蜂往後飛高，準備俯衝'], lift: ['大黃蜂壓低身體，想從下面攻擊'], hold: ['大黃蜂降落，六隻腳抓緊樹皮'] } },

@@ -85,11 +85,42 @@ function ant() {
   const legs = []; A.legs.forEach((pr, i) => pr.forEach((q, j) => { const l = new THREE.Group(); l.position.set((j ? -1 : 1) * .05, -.03, .13 - i * .11); b.add(l); put(l, q, A.m); legs.push({ g: l, s: j ? -1 : 1, ph: (i + j) % 2 * Math.PI }); }));
   return { g, b, h, legs };
 }
+// 每隻螞蟻各自決定：有自己的速度、反應時間和目的地，只會互相閃避，不共用動作
 function ants() {
-  // 交錯排隊，彼此不穿插；每隻都貼著樹幹的弧度站
-  const root = new THREE.Group(), team = [[0, 1.05, 1.02], [-.74, .5, .88], [.76, .42, .92], [.03, -.42, .9], [-1.42, -.35, .82], [1.4, -.48, .84], [-.7, -1.0, .88], [.74, -1.12, .86]].map(([x, z, s], i) => { const a = ant(); a.g.position.set(x, 0, z); a.x = x; a.z = z; a.yaw = -x * .1 + Math.sin(i * 5) * .1; a.g.scale.setScalar(s); a.i = i; root.add(a.g); return a; });
-  const ax = new THREE.Vector3(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0);
-  return { root, pose(t, { walk, crouch, nod }) { const e = root.matrixWorld.elements; for (const a of team) { a.g.position.y = -drop(root, a.x, a.z); a.g.quaternion.setFromAxisAngle(ax.set(e[0], 0, e[8]).normalize(), Math.asin(Math.max(-.75, Math.min(.75, (e[2] * a.x + e[10] * a.z) / 2.7)))).multiply(q.setFromAxisAngle(Y, a.yaw)); const k = t * 16 + a.i * 1.7, w = Math.max(walk, .12 * (Math.sin(t * .9 + a.i * 2) > .3)); a.legs.forEach(l => { l.g.rotation.y = Math.sin(k + l.ph) * .3 * w; l.g.rotation.z = l.s * (crouch * .13 + Math.max(0, l.s * Math.cos(k + l.ph)) * .16 * w); }); a.b.position.y = .3 - crouch * .06; a.b.rotation.x = -nod * .3; a.h.rotation.set(.12 + Math.sin(t * 2 + a.i) * .08 - nod * .25, Math.sin(t * 1.4 + a.i * 2) * .2, 0); } } };
+  const root = new THREE.Group(), pack = new THREE.Group(), R = (a, b) => a + Math.random() * (b - a), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+  const team = Array.from({ length: 14 }, (_, i) => { const a = ant(), s = i % 7 === 0 ? R(1.5, 1.6) : R(1, 1.3); a.g.scale.setScalar(s); pack.add(a.g);
+    return Object.assign(a, { i, s, side: i % 3 - 1, speed: R(.75, 1.5), react: R(0, 1), k: R(0, 9), yaw: R(-.5, .5), v: 0, wait: 0, think: 0, rear: 0, up: 0, mode: '', x: 0, z: 0, gx: 0, gz: 0 }); });
+  root.add(pack);
+  // 依對戰狀態挑目的地：平常四處亂走、要衝時排隊、要鑽時壓低散開、要抓時擠成一團、進攻時正面加兩側包抄
+  const goal = (a, m) => { const [x, z] = m === 'rush' ? (a.side ? [a.side * R(.9, 1.7), R(-.6, 2.4)] : [R(-.7, .7), R(-.6, 2)]) : m === 'line' ? [R(-.3, .3) + (a.i % 2 - .5) * .7, 1.2 - a.i * .3 + R(-.15, .15)] : m === 'low' ? [R(-1.6, 1.6), R(-2.4, 1.4)] : m === 'clump' ? [R(-1.15, 1.15), R(-2, 1)] : [R(-1.6, 1.6), R(-3.4, 1.2)]; a.gx = x; a.gz = z; };
+  const ax = new THREE.Vector3(), X = new THREE.Vector3(1, 0, 0), yq = new THREE.Quaternion(), zq = new THREE.Quaternion(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0); let last = -9;
+  return { root, pose(t, { walk, crouch, nod }) {
+    if (Math.abs(t - last) > 1) for (const a of team) { a.x = R(-1.5, 1.5); a.z = R(-3.6, .6) ; a.mode = ''; }          // 剛登場：從後面陸續湧上來
+    // 被打飛時整群不一起翻：抵消外層的旋轉和高度，改由每隻自己決定飛多高、怎麼滾
+    const box = root.parent, hy = box ? box.position.y : 0; yq.copy(root.quaternion); zq.setFromAxisAngle(ax.set(0, 0, 1), box ? -box.rotation.z : 0);
+    pack.quaternion.copy(yq).invert().multiply(zq).multiply(yq); pack.position.set(0, -hy, 0).applyQuaternion(zq).applyQuaternion(yq.invert());
+    const dt = Math.min(.05, Math.max(0, t - last)), e = pack.matrixWorld.elements, mode = walk > .5 ? 'rush' : crouch > .9 ? 'low' : crouch > .5 ? 'clump' : nod > .1 ? 'line' : 'mill'; last = t;
+    for (const a of team) {
+      if (a.next !== mode) { a.next = mode; a.think = a.react * (mode === 'rush' ? .25 : .8); }
+      if (a.mode !== mode && (a.think -= dt) <= 0) { a.mode = mode; a.wait = 0; goal(a, mode); }
+      const dx = a.gx - a.x, dz = a.gz - a.z, d = Math.hypot(dx, dz), rush = a.mode === 'rush'; let v = 0, face = Math.sin(a.i * 2.4 + t * .7 * a.speed) * .35;
+      if (d > .12 && a.wait <= 0) { const back = dz < -.15; face = Math.atan2(back ? -dx : dx, back ? -dz : dz); v = (back ? -.6 : 1) * a.speed * (rush ? 2.6 : 1.15) * Math.max(.15, Math.cos(wrap(face - a.yaw))) * Math.min(1, .35 + d); a.rear = 0; if (Math.random() < dt * .35 && !rush) a.wait = R(.15, .6); }
+      else { if (a.wait <= 0) { a.wait = R(.2, 1.6) * (rush ? .2 : 1); a.rear = Math.random() < .3 ? 1 : 0; goal(a, a.mode || 'mill'); } a.wait -= dt; }
+      a.v += (v - a.v) * Math.min(1, dt * 9); a.yaw += Math.max(-dt * 6, Math.min(dt * 6, wrap(face - a.yaw))) ; a.x += Math.sin(a.yaw) * a.v * dt; a.z += Math.cos(a.yaw) * a.v * dt; a.up += (a.rear - a.up) * Math.min(1, dt * 7);
+      a.k += (a.v * 9 / a.s + walk * 9 * a.speed) * dt;
+    }
+    for (const a of team) for (const c of team) if (c.i > a.i) { const dx = c.x - a.x || .01, dz = c.z - a.z, d = Math.hypot(dx, dz), m = .36 * (a.s + c.s); if (d < m) { const f = (m - d) / d * Math.min(.5, dt * 7); a.x -= dx * f; a.z -= dz * f; c.x += dx * f; c.z += dz * f; } }
+    for (const a of team) {
+      let w = e[2] * a.x + e[10] * a.z; const over = w - Math.max(-1.75, Math.min(1.75, w)); a.x -= over * e[2]; a.z -= over * e[10]; w -= over;                      // 不走出樹幹邊緣
+      a.g.position.set(a.x, -drop(pack, a.x, a.z), a.z); a.g.quaternion.setFromAxisAngle(ax.set(e[0], 0, e[8]).normalize(), Math.asin(w / 2.7)).multiply(q.setFromAxisAngle(Y, a.yaw));
+      if (Math.abs(hy) < .02) { a.fly = Math.random() < .4 ? 0 : R(.4, 1.5); a.spin = R(-2.6, 2.6); a.out = R(-.6, .6); }
+      else { const f = hy > 0 ? hy * a.fly : hy * (.6 + a.react * .6); a.g.position.y += f; a.g.position.x += f * a.out; a.g.quaternion.multiply(q.setFromAxisAngle(X, f * a.spin)); }
+      const m = Math.min(1, Math.abs(a.v) * .8 + walk * .7);
+      a.legs.forEach((l, i) => { l.g.rotation.y = Math.sin(a.k + l.ph) * .34 * m; l.g.rotation.z = l.s * (crouch * .13 + Math.max(0, l.s * Math.cos(a.k + l.ph)) * .18 * m + (i < 2 ? a.up * (.5 + Math.sin(t * 9 + a.i + i) * .15) : 0)); });
+      a.b.position.y = .3 - crouch * .06 + a.up * .1 + Math.abs(Math.sin(a.k)) * .015 * m; a.b.rotation.x = -nod * .3 * a.react - a.up * .42;
+      a.h.rotation.set(.12 + Math.sin(t * (1.5 + a.speed) + a.i) * .1 - nod * .25, Math.sin(t * (1 + a.react) + a.i * 2) * .28, 0);
+    }
+  } };
 }
 
 // 從幾何表面長出絨毛：顏色跟著底色、毛尖較亮，法線沿用表面，看起來才蓬鬆柔軟
@@ -115,7 +146,7 @@ function pelt(parent, items, mat) {
 
 // ---------- 蜘蛛（跳蛛） ----------
 function spider() {
-  const root = new THREE.Group(), b = new THREE.Group(), S = 1.22, Y = .44; root.add(b); b.scale.setScalar(S);
+  const root = new THREE.Group(), b = new THREE.Group(), S = 1.85, Y = .44; root.add(b); b.scale.setScalar(S);
   const skin = shell('#fff', { vertexColors: true, roughness: .85, clearcoat: 0, bumpScale: .8 }), gloss = shell('#fff', { vertexColors: true, roughness: .06, clearcoat: 1, clearcoatRoughness: .03, bumpScale: 0 });
   const teal = shell('#fff', { vertexColors: true, roughness: .25, metalness: .45, clearcoat: .9, bumpScale: .3, iridescence: .6 }), hair = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95, side: THREE.DoubleSide });
   hair.onBeforeCompile = o => { o.fragmentShader = o.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);'); };     // 毛的背面不要變黑
@@ -155,18 +186,18 @@ function spider() {
   }));
   return { root, pose(t, { walk, crouch, nod }) {
     const hop = Math.abs(Math.sin(t * 6.5)) * .16 * walk; b.position.y = S * (Y - crouch * .12 + nod * .08 + hop); b.rotation.x = -nod * .2;                                  // 一跳一跳地前進
-    for (const l of legs) { const k = t * 13 + l.ph; l.g.rotation.y = Math.sin(k) * .16 * walk; l.g.rotation.z = l.s * (crouch * .13 - Math.min(.42, drop(root, l.x, l.z) / l.len) + Math.max(0, l.s * Math.cos(k)) * .15 * walk + (l.i === 0 ? nod * .7 : 0)); }
+    for (const l of legs) { const k = t * 13 + l.ph; l.g.rotation.y = Math.sin(k) * .16 * walk; l.g.rotation.z = l.s * (crouch * .13 - Math.min(.62, drop(root, l.x, l.z) / l.len) + Math.max(0, l.s * Math.cos(k)) * .15 * walk + (l.i === 0 ? nod * .7 : 0)); }
     jaws.rotation.x = -nod * .4 + Math.sin(t * 3) * .03; palps.forEach((p, i) => { p.rotation.x = Math.max(0, Math.sin(t * 5 + i * 2.4)) * -.25; }); ab.rotation.x = Math.sin(t * 1.7) * .04; } };
 }
 const both2 = f => [...f(1), ...f(-1)];
 
 // ---------- 蜈蚣 ----------
 function centipede() {
-  const root = new THREE.Group(), body = new THREE.Group(), N = 21, S = .67, GAP = .25, seg = []; root.add(body); body.scale.setScalar(S);
-  const skin = shell('#fff', { vertexColors: true, roughness: .24, clearcoat: .9, bumpScale: .2 }), legM = shell('#fff', { vertexColors: true, roughness: .34, clearcoat: .6, bumpScale: .2 });
+  const root = new THREE.Group(), body = new THREE.Group(), N = 21, S = 1.72, GAP = .2, seg = []; root.add(body); body.scale.setScalar(S);
+  const skin = shell('#fff', { vertexColors: true, roughness: .36, clearcoat: .55, clearcoatRoughness: .3, bumpScale: .2 }), legM = shell('#fff', { vertexColors: true, roughness: .34, clearcoat: .6, bumpScale: .2 });
   // 背板：扁方拱形、後緣深色、兩條縱溝；側邊透出橘色
-  const plate = zblob(.29, .125, .16, { p: .72, q: .42, su: 40, sv: 18, fn: (v, n) => { v.y -= .014 * step(.03, 0, Math.abs(Math.abs(v.x) - .11)) * step(.2, .8, n.y); v.y += .012 * step(.5, -1, n.z); }, col: n => C('#5e1a0e').lerp(C('#240a07'), step(-.55, -.9, n.z) * .85).lerp(C('#a8481a'), step(.8, 1, Math.abs(n.x)) * .7) });
-  const S1 = merge([[plate, null], [zblob(.235, .1, .165, { su: 20, sv: 10 }), '#c07a34', 0, -.055, 0]]);
+  const plate = zblob(.29, .185, .15, { p: .72, q: .42, su: 40, sv: 18, fn: (v, n) => { v.y -= .014 * step(.03, 0, Math.abs(Math.abs(v.x) - .11)) * step(.2, .8, n.y); v.y += .012 * step(.5, -1, n.z); }, col: n => C('#5e1a0e').lerp(C('#240a07'), step(-.55, -.9, n.z) * .85).lerp(C('#a8481a'), step(.8, 1, Math.abs(n.x)) * .7) });
+  const S1 = merge([[plate, null], [zblob(.24, .13, .15, { su: 20, sv: 10 }), '#c07a34', 0, -.075, 0]]);
   const legC = (k, t) => C(['#c9742a', '#e09a30', '#e8a636', '#e08a2a', '#cf6420', '#1c0a06'][k]).lerp(C('#8a3a14'), step(.85, 1, t) * .6);
   const lg = [1, -1].map(s => limb(mir([[0, 0, 0], [.11, .03, .01], [.28, .13, .03], [.46, .07, .02], [.62, -.09, -.02], [.72, -.185, -.05], [.76, -.205, -.06]], s), [.05, .046, .042, .034, .025, .015, .006], { s: 7, bow: .04, col: legC }));
   // 最後一對腳特別粗長，往後拖
@@ -175,9 +206,9 @@ function centipede() {
     const g = new THREE.Group(), k = i > N - 5 ? 1 - (i - N + 5) * .06 : i === 0 ? .92 : 1; g.scale.setScalar(k); body.add(g); put(g, S1, skin);
     const legs = (i === N - 1 ? tail : lg).map((q, j) => { const l = new THREE.Group(); l.position.set((j ? -1 : 1) * (i === N - 1 ? .12 : .21), -.04, i === N - 1 ? -.08 : 0); g.add(l); put(l, q, legM); return l; }); seg.push({ g, legs });
   }
-  const H = new THREE.Group(); body.add(H); const red = '#b03812', parts = [[zblob(.26, .11, .25, { p: .85, q: .7, su: 32, sv: 20, fn: (v, n) => { v.x *= 1 - .22 * step(0, 1, n.z); } }), red]];
+  const H = new THREE.Group(); body.add(H); const red = '#b03812', parts = [[zblob(.29, .155, .27, { p: .85, q: .7, su: 32, sv: 20, fn: (v, n) => { v.x *= 1 - .22 * step(0, 1, n.z); } }), red]];
   both(s => {
-    for (const [x, z] of [[.165, .13], [.2, .09], [.16, .07], [.195, .03]]) parts.push([blob(.021, .021, .021, { su: 8, sv: 6 }), BLACK, s * x, .062, z]);
+    for (const [x, z] of [[.165, .13], [.2, .09], [.16, .07], [.195, .03]]) parts.push([blob(.021, .021, .021, { su: 8, sv: 6 }), BLACK, s * x * 1.1, .095, z]);
     // 觸角：一節一節、越來越細
     const cv = new THREE.CatmullRomCurve3(mir([[.09, .03, .2], [.3, .15, .5], [.52, .16, .85], [.72, .05, 1.15]], s).map(p => new THREE.Vector3(...p))), A = cv.getPoints(13).map(p => p.toArray());
     parts.push([limb(A, A.map((_, i) => .034 - i * .0019), { s: 6, col: k => C(red).lerp(C('#e0902e'), k / 13) }), null]);
@@ -189,11 +220,11 @@ function centipede() {
   return { root, pose(t, { walk, crouch, nod }) {
     const dt = Math.min(.05, Math.max(0, t - last)); last = t; w += (walk - w) * Math.min(1, dt * 8); ph += dt * (w * 7 + .35);
     // 身體沿弧線等距排列，整條彎成 S 形
-    let x = 0, z = 0, sx = 0; const A = .56 - w * .18;
-    for (let i = 0; i < N + 2; i++) { const a = A * Math.sin(i * .4 - ph) * Math.min(1, .35 + i / 8), up = Math.max(0, 1 - i / 7) ** 1.7 * (.3 + nod * .8 - crouch * .24); P[i].set(x, .25 + up, z); sx += x; x -= Math.sin(a) * GAP; z -= Math.cos(a) * GAP; }
-    const cx = sx / (N + 2), cz = 2.05; for (const p of P) { p.x -= cx; p.z += cz; p.y -= drop(root, p.x * S, p.z * S) / S; }
+    let x = 0, z = 0, sx = 0; const A = .5 - w * .16;
+    for (let i = 0; i < N + 2; i++) { const a = A * Math.sin(i * .4 - ph) * Math.min(1, .35 + i / 8), up = Math.max(0, 1 - i / 9) ** 1.6 * (1.15 + nod * .4 - crouch * .6 + Math.sin(t * 1.1) * .05); P[i].set(x, .25 + up, z); sx += x; x -= Math.sin(a) * GAP; z -= Math.cos(a) * GAP; }
+    const cx = sx / (N + 2), cz = 1; for (const p of P) { p.x -= cx; p.z += cz; p.y -= drop(root, p.x * S, p.z * S) / S; }
     const aim = (o, p, q) => { o.position.copy(p); const dx = q.x - p.x, dy = q.y - p.y, dz = q.z - p.z; o.rotation.set(-Math.atan2(dy, Math.hypot(dx, dz)), Math.atan2(dx, dz), 0, 'YXZ'); };
-    aim(H, P[0], P[0].clone().multiplyScalar(2).sub(P[1])); H.rotation.x = H.rotation.x * .6 + crouch * .1; H.rotation.y += Math.sin(t * 1.5) * .1;
+    aim(H, P[0], P[0].clone().multiplyScalar(2).sub(P[1])); H.rotation.x = H.rotation.x * .15 + .12 + crouch * .08; H.rotation.y += Math.sin(t * 1.5) * .1;
     seg.forEach((s, i) => { aim(s.g, P[i + 1], P[i]); s.legs.forEach((l, j) => { const k = ph * 2.4 - i * .75 + j * 2.6, sg = j ? -1 : 1; if (i === N - 1) l.rotation.y = -sg * (.05 + Math.sin(t * 1.3 + j) * .06); else { l.rotation.y = Math.sin(k) * (.1 + w * .3) - sg * .12; l.rotation.z = sg * Math.max(0, sg * Math.cos(k)) * .2 * w; } }); });
   } };
 }
@@ -210,7 +241,7 @@ function wingMat() {
   return new THREE.MeshPhysicalMaterial({ map: t, transparent: true, roughness: .2, iridescence: .5, side: THREE.DoubleSide, depthWrite: false });
 }
 function hornet() {
-  const root = new THREE.Group(), b = new THREE.Group(), S = .84; root.add(b); b.scale.setScalar(S);
+  const root = new THREE.Group(), b = new THREE.Group(), S = 1.3; root.add(b); b.scale.setScalar(S);
   const skin = shell('#fff', { vertexColors: true, roughness: .4, clearcoat: .45, bumpScale: .4 }), gloss = shell('#fff', { vertexColors: true, roughness: .16, clearcoat: 1, bumpScale: .1 }), hair = new THREE.MeshStandardMaterial({ color: '#7a5630', roughness: 1, side: THREE.DoubleSide });
   const O = '#d47e14', D = '#22120b', B = '#5c2c10';
   put(b, merge([[zblob(.34, .35, .48, { su: 44, sv: 36, fn: (v, n) => { v.y += .03 * step(.1, .8, n.y) * step(-.7, .2, n.z); v.y -= .025 * Math.exp(-((n.z + .42) ** 2) * 160) * step(0, .6, n.y); v.x *= 1 - .15 * step(.4, 1, n.z); }, col: n => C(D).lerp(C(B), step(-.35, -.5, n.z) * step(.3, .6, n.y) * step(-.85, -.7, n.z) * .9) }), null, 0, .1, .1],
