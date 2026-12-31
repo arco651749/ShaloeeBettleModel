@@ -92,39 +92,71 @@ function ants() {
   return { root, pose(t, { walk, crouch, nod }) { const e = root.matrixWorld.elements; for (const a of team) { a.g.position.y = -drop(root, a.x, a.z); a.g.quaternion.setFromAxisAngle(ax.set(e[0], 0, e[8]).normalize(), Math.asin(Math.max(-.75, Math.min(.75, (e[2] * a.x + e[10] * a.z) / 2.7)))).multiply(q.setFromAxisAngle(Y, a.yaw)); const k = t * 16 + a.i * 1.7, w = Math.max(walk, .12 * (Math.sin(t * .9 + a.i * 2) > .3)); a.legs.forEach(l => { l.g.rotation.y = Math.sin(k + l.ph) * .3 * w; l.g.rotation.z = l.s * (crouch * .13 + Math.max(0, l.s * Math.cos(k + l.ph)) * .16 * w); }); a.b.position.y = .3 - crouch * .06; a.b.rotation.x = -nod * .3; a.h.rotation.set(.12 + Math.sin(t * 2 + a.i) * .08 - nod * .25, Math.sin(t * 1.4 + a.i * 2) * .2, 0); } } };
 }
 
-// ---------- 蜘蛛（白額高腳蛛） ----------
+// 從幾何表面長出絨毛：顏色跟著底色、毛尖較亮，法線沿用表面，看起來才蓬鬆柔軟
+function pelt(parent, items, mat) {
+  const pos = [], nor = [], cols = [], A = new THREE.Vector3(), B = new THREE.Vector3(), D = new THREE.Vector3(), N = new THREE.Vector3(), P = new THREE.Vector3();
+  for (const [g, n, len, { w = .007, comb = [0, -.1, -.45], keep = () => 1, tip = .22 } = {}] of items) {
+    const p = g.attributes.position, m = g.attributes.normal, k = g.attributes.color, ix = g.index.array, sum = []; let area = 0;
+    for (let i = 0; i < ix.length; i += 3) { A.fromBufferAttribute(p, ix[i]); B.fromBufferAttribute(p, ix[i + 1]).sub(A); D.fromBufferAttribute(p, ix[i + 2]).sub(A); sum.push(area += B.cross(D).length()); }
+    for (let h = 0; h < n; h++) {
+      const r = Math.random() * area; let lo = 0, hi = sum.length - 1; while (lo < hi) { const q = (lo + hi) >> 1; sum[q] < r ? lo = q + 1 : hi = q; }
+      let u = Math.random(), v = Math.random(); if (u + v > 1) { u = 1 - u; v = 1 - v; }
+      const i = ix[lo * 3], a = ix[lo * 3 + 1], b = ix[lo * 3 + 2], mixv = (at, o) => o.fromBufferAttribute(at, i).multiplyScalar(1 - u - v).addScaledVector(A.fromBufferAttribute(at, a), u).addScaledVector(A.fromBufferAttribute(at, b), v);
+      mixv(p, P); mixv(m, N).normalize(); if (!keep(P)) continue;
+      const c = C('#fff'); c.setRGB(k.getX(i), k.getY(i), k.getZ(i)); const t = c.clone().lerp(C('#fff'), tip * Math.random()), l = len * (.55 + Math.random() * .75);
+      D.copy(N).add(A.set(comb[0] + Math.random() * .5 - .25, comb[1] + Math.random() * .5 - .25, comb[2] + Math.random() * .5 - .25)).normalize().multiplyScalar(l);
+      B.crossVectors(D, N.y > .9 ? A.set(1, 0, 0) : A.set(0, 1, 0)).normalize().multiplyScalar(w); A.crossVectors(D, B).normalize().multiplyScalar(w);
+      for (const o of [B, A]) { pos.push(P.x - o.x, P.y - o.y, P.z - o.z, P.x + o.x, P.y + o.y, P.z + o.z, P.x + D.x, P.y + D.y, P.z + D.z); for (let q = 0; q < 3; q++) { nor.push(N.x, N.y, N.z); const e = q === 2 ? t : c; cols.push(e.r, e.g, e.b); } }
+    }
+  }
+  const g = new THREE.BufferGeometry(), set = (k, a) => g.setAttribute(k, new THREE.Float32BufferAttribute(a, 3)); set('position', pos); set('normal', nor); set('color', cols);
+  const o = put(parent, g, mat); o.castShadow = false;
+}
+
+// ---------- 蜘蛛（跳蛛） ----------
 function spider() {
-  const root = new THREE.Group(), b = new THREE.Group(), S = .82; root.add(b); b.scale.setScalar(S);
-  const skin = shell('#fff', { vertexColors: true, roughness: .8, clearcoat: .05, bumpScale: 1.2 }), gloss = shell('#fff', { vertexColors: true, roughness: .22, clearcoat: .9, bumpScale: .3 }), hair = new THREE.MeshStandardMaterial({ color: '#a37a50', roughness: 1, side: THREE.DoubleSide }), spine = new THREE.MeshStandardMaterial({ color: '#2c1a10', roughness: .7, side: THREE.DoubleSide });
-  // 頭胸部：扁圓，額頭一道白邊（白額高腳蛛名字的由來），背上深色放射紋
-  const cara = blob(.45, .23, .48, { p: .92, su: 64, sv: 40, fn: (v, n) => { v.y -= .04 * Math.exp(-((v.x * 9) ** 2 + ((v.z + .1) * 5) ** 2)) * step(0, .5, n.y); v.x *= 1 - .24 * step(.2, 1, n.z); v.y += .03 * step(.1, .7, n.z) * step(0, .6, n.y); }, col: n => {
-    const r = Math.hypot(n.x, n.z), a = Math.atan2(n.x, n.z + .2);
-    return C('#7d5130').lerp(C('#4b2c18'), step(.1, .5, r) * step(.95, .6, r) * step(.2, .9, Math.sin(a * 9)) * .55).lerp(C('#3b2213'), step(.09, 0, Math.abs(n.x)) * step(.3, 0, Math.abs(n.z + .2)) * .7).lerp(C('#c9a87c'), step(.82, .97, r) * step(-.2, .1, n.y) * .8).lerp(C('#f0e2c4'), step(.8, .9, n.z) * step(.5, .2, n.y)); } });
-  // 腹部：橢圓略扁，斑駁的淺褐色與成對深點
-  const abd = zblob(.38, .29, .6, { su: 56, sv: 60, fn: (v, n) => { const k = 1 - .1 * n.z; v.x *= k; v.y *= k; }, col: n => {
-    const ax = Math.abs(n.x), up = step(-.1, .4, n.y), m = Math.sin(n.x * 9 + Math.sin(n.z * 7) * 3) * Math.sin(n.z * 12 + Math.sin(n.x * 11) * 2), z = (n.z + 1) * 4.2, dot = Math.hypot((ax - .2 - .05 * Math.sin(z)) * 5, ((z % 1) - .5) * 1.6);
-    return C('#94683f').lerp(C('#5f3d24'), step(0, .9, m) * .6).lerp(C('#4a2d1a'), up * Math.max(step(.55, .25, dot) * step(.75, .4, n.z) * .85, step(.09, .03, ax) * step(.1, .4, n.z) * .7)).lerp(C('#cbaa7c'), step(0, -.7, n.y) * .7); } });
-  put(b, cara, skin, 0, .06, .3);
-  const ab = new THREE.Group(); ab.position.set(0, .06, -.12); b.add(ab);
-  put(ab, merge([[abd, null, 0, .02, -.62], [tube([[0, 0, .06], [0, 0, -.12]], [.1, .1], { n: 5, s: 10 }), '#5a3820'], ...[1, -1].map(s => [tube([[s * .05, -.02, -1.17], [s * .06, -.02, -1.29]], [.035, .015], { n: 6, s: 8 }), '#6b482b'])]), skin);
-  // 八隻眼睛：前後兩排各四個，貼著頭部表面
-  const on = (x, y) => .3 + .48 * Math.sqrt(Math.max(0, 1 - (x / .36) ** 2 - ((y - .07) / .25) ** 2)), eyes = [];
-  for (const [x, y, r] of [[.055, .14, .034], [.165, .14, .046], [.075, .225, .028], [.225, .215, .034]]) both(s => eyes.push([blob(r, r, r, { su: 14, sv: 10 }), BLACK, s * x, y, on(x, y) - r * .15]));
-  put(b, merge(eyes), gloss);
-  const jaws = new THREE.Group(); jaws.position.set(0, 0, .7); b.add(jaws);
-  put(jaws, merge([1, -1].flatMap(s => [[blob(.095, .16, .11, { su: 22, sv: 16, fn: (v, n) => { v.x *= 1 - .15 * step(0, -1, n.y); } }), '#5a2614', s * .1, -.06, .05], [tube([[s * .11, -.18, .08], [s * .1, -.25, .11], [s * .03, -.28, .08]], [.035, .026, .006], { n: 10, s: 8 }), '#1a0806']])), gloss);
-  fuzz(jaws, hair, both2(s => furOn(50, .095, .16, .11, s * .1, -.06, .05, .05)));
-  const skinC = (k, t) => C('#8a5f3a').lerp(C('#4a2d1a'), Math.max(step(.82, .97, t) * .75, k === 2 ? 0 : step(.13, 0, Math.abs(t - .45)) * .65)).lerp(C('#5a3a22'), k > 4 ? .6 : 0);
-  both(s => { const J = mir([[.2, -.05, .62], [.3, .06, .78], [.35, .04, .95], [.32, -.12, 1.07], [.27, -.27, 1.12]], s), r = [.05, .046, .04, .042, .035]; put(b, limb(J, r, { s: 9, col: skinC }), skin); fuzz(b, hair, furLimb(J, r, 60, .06)); });
-  // 八隻腳：基節、腿節、膝節、脛節、蹠節、跗節。腳尖隨樹幹弧度往下踩（見 pose）
-  const legs = []; [[.4, .82, .62, 1.5, 1.42], [.16, 1.1, .3, 1.95, .62], [-.08, 1.08, -.2, 1.88, -.5], [-.28, .86, -.6, 1.5, -1.4]].forEach(([z, kx, kz, fx, fz], i) => both(s => {
-    const K = [kx, .5, kz], F = [fx, -.47, fz], J = [[0, 0, 0], [kx * .18, .02, kz * .18], [kx * .86, .5, kz * .86], [kx * 1.06, .5, kz * 1.06], [...mix(K, F, .52)], [...mix(K, F, .92)], [fx * 1.1, F[1], fz * 1.1]], r = [.09, .085, .08, .072, .052, .032, .024];
-    J[4][1] += .1; J[5][1] += .02;
-    const g = new THREE.Group(), Q = mir(J, s); g.position.set(.3 * s, 0, z + .24); b.add(g); put(g, limb(Q, r, { s: 10, bow: .05, col: skinC }), skin); fuzz(g, hair, furLimb(Q, r, 170, .055, .05)); fuzz(g, spine, furLimb(Q, r, 12, .15, .05));
-    legs.push({ g, s, i, x: s * (fx + .3) * S, z: (z + .24 + fz) * S, len: fx * S, ph: (i + (s > 0)) % 2 * Math.PI });
+  const root = new THREE.Group(), b = new THREE.Group(), S = 1.22, Y = .44; root.add(b); b.scale.setScalar(S);
+  const skin = shell('#fff', { vertexColors: true, roughness: .85, clearcoat: 0, bumpScale: .8 }), gloss = shell('#fff', { vertexColors: true, roughness: .06, clearcoat: 1, clearcoatRoughness: .03, bumpScale: 0 });
+  const teal = shell('#fff', { vertexColors: true, roughness: .25, metalness: .45, clearcoat: .9, bumpScale: .3, iridescence: .6 }), hair = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95, side: THREE.DoubleSide });
+  hair.onBeforeCompile = o => { o.fragmentShader = o.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);'); };     // 毛的背面不要變黑
+  const WHITE = '#dfe4e2', GREY = '#5f6a6b', DARK = '#1b1a1a', SOFT = '#98a3a3';
+  // 頭胸部：又高又方，正面是一張平平的白臉，頭頂深色
+  const cara = blob(.47, .37, .55, { p: .78, q: .85, su: 72, sv: 48, fn: (v, n) => { v.x *= 1 - .2 * step(.1, -1, n.z); v.y -= .13 * step(.1, -1, n.z) * step(0, .6, n.y); if (v.z > .4) v.z = .4 + (v.z - .4) * .55; }, col: n => {
+    const face = step(.35, .6, n.z), top = step(.52, .68, n.y + .06 * n.z);
+    return C(GREY).lerp(C(SOFT), step(.2, -.5, n.y) * .7).lerp(C(WHITE), face * .95).lerp(C(WHITE), step(.3, .5, n.y) * step(.72, .55, n.y) * .7).lerp(C(DARK), top * (1 - .45 * step(-.2, -.8, n.z))).lerp(C('#12100f'), face * step(-.5, -.68, n.y)); } });
+  cara.translate(0, .12, .34); put(b, cara, skin);
+  const q = cara.attributes.position, faceZ = (x, y) => { let best = 9, z = 0; for (let i = 0; i < q.count; i++) if (q.getZ(i) > .45) { const d = Math.hypot(q.getX(i) - x, q.getY(i) - y); if (d < best) { best = d; z = q.getZ(i); } } return z; };
+  // 八隻眼睛：正面兩大兩小，另外四隻小的在頭頂兩側
+  const EYES = [[.152, .2, .128], [.355, .255, .066]], eyes = [], rims = [];
+  for (const [x, y, r] of EYES) both(s => { const z = faceZ(x, y) - r * .1; rims.push([blob(r * 1.16, r * 1.16, r * .8, { su: 26, sv: 18 }), '#1a1716', s * x, y, z - r * .1]); eyes.push([blob(r, r, r, { su: 32, sv: 24 }), '#07070f', s * x, y, z + r * .18]); });
+  both(s => { for (const [x, y, z, r] of [[.37, .375, .52, .022], [.36, .385, .27, .05]]) eyes.push([blob(r, r, r, { su: 14, sv: 10 }), '#07070f', s * x, y, z]); });
+  put(b, merge(rims), skin); put(b, merge(eyes), gloss);
+  put(b, merge(EYES.slice(0, 1).flatMap(([x, y, r]) => [1, -1].map(s => [blob(r * .2, r * .2, r * .08, { su: 12, sv: 8 }), '#fff', s * x + r * .3, y + r * .38, faceZ(x, y) + r * .9]))), new THREE.MeshBasicMaterial({ color: '#f4f8ff' }));     // 眼神光
+  pelt(b, [[cara, 7000, .075, { w: .006, keep: v => !EYES.some(([x, y, r]) => v.z > .5 && Math.hypot(Math.abs(v.x) - x, v.y - y) < r * 1.22) }]], hair);
+  // 藍綠色金屬光澤的大顎，毒牙收在下面
+  const jaws = new THREE.Group(); jaws.position.set(0, -.12, .76); b.add(jaws);
+  put(jaws, merge([1, -1].flatMap(s => [[blob(.115, .17, .11, { su: 24, sv: 18, fn: (v, n) => { v.x *= 1 - .2 * step(0, -1, n.y); }, col: n => C('#2fa79c').lerp(C('#1c5f7a'), step(.2, -.8, n.y)) }), null, s * .112, -.04, 0], [tube([[s * .11, -.17, .05], [s * .09, -.225, .07], [s * .03, -.24, .05]], [.03, .022, .006], { n: 10, s: 8 }), '#1a0806']])), teal);
+  // 毛茸茸的白色觸肢
+  const palps = []; both(s => { const g = new THREE.Group(); g.position.set(s * .26, -.08, .72); b.add(g); const k = limb(mir([[0, 0, 0], [.07, .05, .12], [.07, .02, .24], [.02, -.09, .33], [-.03, -.18, .35]], s), [.07, .078, .082, .085, .06], { s: 12, col: () => C(WHITE) }); put(g, k, skin); pelt(g, [[k, 2000, .095, { w: .005, comb: [0, -.2, .3] }]], hair); palps.push(g); });
+  // 腹部：蓬蓬的橢圓，灰底、白邊和成對白斑
+  const ab = new THREE.Group(); ab.position.set(0, .06, -.16); b.add(ab);
+  const abd = zblob(.43, .37, .52, { su: 60, sv: 56, fn: (v, n) => { v.y += .04 * step(0, 1, n.y); }, col: n => {
+    const ax = Math.abs(n.x), up = step(.1, .5, n.y), spot = Math.max(...[[0, .28, .22], [.3, -.12, .15], [.24, -.5, .12]].map(([x, z, r]) => step(r, r * .6, Math.hypot(ax - x, n.z - z))));
+    return C(SOFT).lerp(C(GREY), up * .5).lerp(C(DARK), up * step(.62, .42, ax) * step(.62, .45, n.z) * .85).lerp(C(WHITE), up * spot).lerp(C(WHITE), step(.55, .8, n.z) * step(-.1, .3, n.y) * .8); } });
+  abd.translate(0, .03, -.44); put(ab, abd, skin); pelt(ab, [[abd, 7000, .095, { w: .006 }]], hair);
+  put(ab, merge([...[1, -1].map(s => [tube([[s * .05, -.04, -.9], [s * .06, -.05, -1.02]], [.04, .018], { n: 6, s: 8 }), '#5b5f5c']), [tube([[0, .03, .12], [0, .03, -.1]], [.12, .12], { n: 4, s: 10 }), '#4a4a47']]), skin);
+  // 八隻粗短的腳：前腳最壯；灰白相間、腳尖深色
+  const legC = (k, t) => k > 4 ? C(DARK) : C(k % 2 ? GREY : SOFT).lerp(C(WHITE), step(.35, .1, t) * .7).lerp(C('#4d504e'), step(.75, .98, t) * .6);
+  const legs = []; [[.52, .42, .5, .6, .74, 1.3], [.36, .62, .2, .92, .34, 1.05], [.14, .6, -.16, .9, -.34, 1], [-.02, .52, -.44, .72, -.94, 1.08]].forEach(([z, kx, kz, fx, fz, f], i) => both(s => {
+    const K = [kx, .26, kz], F = [fx, -Y + .03, fz], J = [[0, 0, 0], [kx * .22, .03, kz * .22], [kx * .82, .27, kz * .82], [kx * 1.08, .22, kz * 1.08], mix(K, F, .56), mix(K, F, .9), [fx * 1.05, F[1], fz * 1.07]], r = [.105, .125, .118, .1, .085, .06, .045].map(v => v * f * .95);
+    J[4][1] += .05;
+    const g = new THREE.Group(), k = limb(mir(J, s), r, { s: 12, bow: .06, col: legC }); g.position.set(.3 * s, -.02, z); b.add(g); put(g, k, skin); pelt(g, [[k, i ? 2300 : 3000, .075, { w: .005, comb: [0, -.25, 0] }]], hair);
+    legs.push({ g, s, i, x: s * (fx + .3) * S, z: (z + fz) * S, len: fx * S, ph: (i + (s > 0)) % 2 * Math.PI });
   }));
-  fuzz(ab, hair, furOn(420, .37, .28, .6, 0, .02, -.62, .06)); fuzz(b, hair, furOn(160, .42, .22, .45, 0, .06, .28, .05));
-  return { root, pose(t, { walk, crouch, nod }) { b.position.y = S * (.5 - crouch * .14 + nod * .06); b.rotation.x = -nod * .2; for (const l of legs) { const k = t * 13 + l.ph; l.g.rotation.y = Math.sin(k) * .18 * walk; l.g.rotation.z = l.s * (crouch * .07 - Math.min(.42, drop(root, l.x, l.z) / l.len) + Math.max(0, l.s * Math.cos(k)) * .15 * walk + (l.i === 0 ? nod * .5 : 0)); } jaws.rotation.x = -nod * .5 + Math.sin(t * 3) * .04; ab.rotation.x = Math.sin(t * 1.7) * .03; } };
+  return { root, pose(t, { walk, crouch, nod }) {
+    const hop = Math.abs(Math.sin(t * 6.5)) * .16 * walk; b.position.y = S * (Y - crouch * .12 + nod * .08 + hop); b.rotation.x = -nod * .2;                                  // 一跳一跳地前進
+    for (const l of legs) { const k = t * 13 + l.ph; l.g.rotation.y = Math.sin(k) * .16 * walk; l.g.rotation.z = l.s * (crouch * .13 - Math.min(.42, drop(root, l.x, l.z) / l.len) + Math.max(0, l.s * Math.cos(k)) * .15 * walk + (l.i === 0 ? nod * .7 : 0)); }
+    jaws.rotation.x = -nod * .4 + Math.sin(t * 3) * .03; palps.forEach((p, i) => { p.rotation.x = Math.max(0, Math.sin(t * 5 + i * 2.4)) * -.25; }); ab.rotation.x = Math.sin(t * 1.7) * .04; } };
 }
 const both2 = f => [...f(1), ...f(-1)];
 
