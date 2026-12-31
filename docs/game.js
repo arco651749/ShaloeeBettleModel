@@ -102,25 +102,28 @@ function home() {
   on('.pick button', v => { save.active = v; store(); home(); });
   on('#fight', battle); on('#dex', () => dex(save.active)); on('#cards', start); on('#medals', medals); cheer();
 }
+let ice = null;                                                            // 試玩版選的冰棒（哪一種蟲）
 function start() {
-  halt(); ambience('forest'); S.tick = () => {};
+  halt(); ambience('forest'); S.tick = () => {}; ice ||= Object.keys(BEETLES).find(i => !save.own[i]) || save.active;
   html(`<section class="start"><img class="masc" src="img/mascot.webp" alt="蛹蛹冰棒社吉祥物"><img class="logo" src="img/logo.webp" alt="PUPAE POP 蛹蛹冰棒社">
     <h1>長大後變身，保護家園！</h1>
-    <p>${DEMO ? '蛹蛹會變成真正的甲蟲，守護森林的樹液。試玩版：點一張卡片，就等於掃了它的 QR Code' : '用手機相機掃描小卡上的 QR Code，蛹蛹就會變成真正的甲蟲'}</p>
+    <p>${DEMO ? '蛹蛹會變成真正的甲蟲，守護森林的樹液。試玩版：先選買了哪一種冰，再點一張卡片，就等於掃了 QR Code' : '用手機相機掃描小卡上的 QR Code，蛹蛹就會變成真正的甲蟲'}</p>
+    ${DEMO ? `<div class="ice">${Object.keys(BEETLES).map(i => `<button data-v="${i}" class="${i === ice ? 'on' : ''}">${BEETLES[i].name}</button>`).join('')}</div>` : ''}
     <div class="cards">${ORDER.map(s => `<button data-v="${s}" aria-label="${STAGES[s].name}卡" ${DEMO ? '' : 'disabled'}><img src="img/card-${s}.webp" alt="" style="${DEMO || save.cards.includes(s) ? '' : 'opacity:.35'}"></button>`).join('')}</div>
     ${fullSet() ? '<p><b>四張集滿了！全套進化加成已啟動</b></p>' : '<p>集滿四張，體力和三招都會加強</p>'}
     ${save.active ? '<button class="alt" id="back">回到我的甲蟲</button>' : ''}</section>`, true);
-  on('.cards button', summon); on('#back', home);
+  on('.cards button', v => summon(v, ice)); on('#back', home);
+  on('.ice button', (v, b) => { ice = v; ui.querySelectorAll('.ice button').forEach(x => x.classList.toggle('on', x === b)); });
 }
 
 // ---------- 掃卡 → 進化 ----------
 // 一次在空檔建一個模型，避免變身時畫面頓住
 const prebuild = jobs => { const f = jobs.shift(); if (f) setTimeout(() => { f(); prebuild(jobs); }, 60); };
-function summon(stage) {
+function summon(stage, who) {                                             // who：QR Code 指定的甲蟲；沒指定就抽一隻
   halt(); ambience(null);                                                  // 對戰中掃到新卡：停掉原本的流程
-  const pool = Object.keys(BEETLES), fresh = pool.filter(i => !save.own[i]), id = pick(fresh.length ? fresh : pool);       // 沒有的主角優先出現
+  const pool = Object.keys(BEETLES), fresh = pool.filter(i => !save.own[i]), id = Object.hasOwn(BEETLES, who) ? who : pick(fresh.length ? fresh : pool);       // 沒有的主角優先出現
   setTimeout(() => prebuild([...ORDER.slice(ORDER.indexOf(stage), 3).map(k => () => model(k, id)), () => beetle(id)]), 800);
-  html(`<section class="summon"><button aria-label="召喚"><img src="img/card-${stage}.webp" alt="${STAGES[stage].name}卡"></button><p>點卡片，召喚牠！</p></section>`, true); snd('card');
+  html(`<section class="summon"><button aria-label="召喚"><img src="img/card-${stage}.webp" alt="${STAGES[stage].name}卡"></button><p>點卡片，召喚${who ? BEETLES[id].name : '牠'}！</p></section>`, true); snd('card');
   on('.summon button', async () => {
     ui.querySelector('.summon button').disabled = true;
     ui.querySelector('.summon').classList.add('spin'); snd('evo'); await wait(.95);
@@ -422,12 +425,13 @@ function dex(id, stage = 'adult') {
   on('.b', v => dex(v)); on('.s', v => dex(id, v)); on('#hm', home); ui.querySelectorAll('.pick .on').forEach(x => { const p = x.parentNode; p.scrollLeft = x.offsetLeft - p.offsetLeft - 40; });
 }
 
-// ---------- 開始：QR Code 網址結尾是 #larva #prepupa #pupa #adult ----------
+// ---------- 開始：QR Code 網址結尾是「#甲蟲-階段」，例如 #hercules-pupa ----------
+// 甲蟲：kabuto titanus siva hercules；階段：larva prepupa pupa adult。只寫甲蟲就當作蛹，只寫階段就抽一隻。
 function route() {
-  const s = location.hash.slice(1);
-  if (!ORDER.includes(s)) return false;
+  const w = location.hash.slice(1).toLowerCase().split('-'), who = w.find(x => Object.hasOwn(BEETLES, x)), s = w.find(x => ORDER.includes(x)) || (who && 'pupa');
+  if (!s) return false;
   try { history.replaceState(null, '', location.pathname + location.search); } catch { /* 保留網址也沒關係 */ }   // 重新整理不會重複召喚
-  summon(s); return true;
+  summon(s, who); return true;
 }
 addEventListener('hashchange', route);
 look({ w: 4.3, h: 3.3, e: .42, a: 0, ty: .55, d: 9 }); size(); place('log');
