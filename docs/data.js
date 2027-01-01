@@ -10,11 +10,12 @@ export const MOVES = {
 // ---------- 資料還沒找齊的地方：遊戲會顯示「待補圖／待補資料」 ----------
 // 找到圖後：檔案放 img/card-甲蟲-階段.webp（290×440，例如 img/card-siva-larva.webp），再把階段寫進 cards。
 // 遊戲裡的立體模型照資料做好、確認過以後，把階段寫進 models。
+// 照網路資料先做、還沒請專家確認的，寫在 check（顯示「待專家確認」和做了哪些特徵）；確認後刪掉 check，改寫進 models。
 export const READY = {
-  kabuto:   { cards: [], models: ['pupa', 'adult'] },
-  titanus:  { cards: [], models: ['pupa', 'adult'] },
-  siva:     { cards: [], models: ['pupa', 'adult'] },
-  hercules: { cards: [], models: ['pupa', 'adult'] },
+  kabuto:   { cards: [], models: ['pupa', 'adult'], check: { larva: '頭黑褐色，毛比較多，氣孔很明顯', prepupa: '頭黑褐色，身體變黃、變皺、拉長' } },
+  titanus:  { cards: [], models: ['pupa', 'adult'], check: { larva: '頭橘色，毛比較少', prepupa: '頭橘色，身體變黃、變皺、拉長' } },
+  siva:     { cards: [], models: ['pupa', 'adult'], check: { larva: '頭偏黃又圓，身體後半段膨大', prepupa: '頭偏黃又圓，身體變黃、變皺、拉長' } },
+  hercules: { cards: [], models: ['pupa', 'adult'], check: { larva: '頭黑褐色，體型特別大', prepupa: '頭黑褐色，體型特別大，身體變黃、變皺、拉長' } },
 };
 export const STAGES = {
   larva:   { name: '幼蟲', perk: '體力 +15', hp: 15, fact: '幼蟲住在腐葉土或朽木裡，每天大吃。成蟲長得多大，幾乎就看幼蟲時吃得好不好。', act: '點一點，餵牠吃腐葉土' },

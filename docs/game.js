@@ -111,7 +111,11 @@ function cardImg(stage, who) {
   return 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="290" height="440" viewBox="0 0 290 440"><rect width="290" height="440" rx="14" fill="${TINT[stage]}"/><rect x="16" y="16" width="258" height="408" rx="12" fill="#fffaf0" stroke="#8a6a45" stroke-width="5" stroke-dasharray="16 11"/><g fill="#3d2114" font-family="sans-serif" font-weight="700" text-anchor="middle">${t(82, 44, STAGES[stage].name)}<circle cx="145" cy="192" r="68" fill="#f1dfb8"/>${t(224, 92, '?')}${t(322, 56, '待補圖')}${t(384, 36, BEETLES[who].name)}</g></svg>`);
 }
 const cardAlt = (stage, who) => who ? `${BEETLES[who].name}${STAGES[stage].name}卡${READY[who].cards.includes(stage) ? '' : '（待補圖）'}` : `${STAGES[stage].name}卡`;
-const todo = (stage, who) => BEETLES[who] && !READY[who].models.includes(stage) ? `<p class="todo">待補資料：${BEETLES[who].name}的${STAGES[stage].name}。現在先用共用的樣子</p>` : '';
+const todo = (stage, who) => {
+  if (!BEETLES[who] || READY[who].models.includes(stage)) return '';
+  const k = READY[who].check?.[stage], n = `${BEETLES[who].name}的${STAGES[stage].name}`;
+  return `<p class="todo">${k ? `待專家確認：${n}，${k}` : `待補資料：${n}。現在先用共用的樣子`}</p>`;
+};
 let ice = null;                                                            // 試玩版選的冰棒（哪一種蟲）
 function start() {
   halt(); ambience('forest'); S.tick = () => {};

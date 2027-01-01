@@ -91,7 +91,7 @@ const cache = {};
 export const beetle = id => cache[id] ||= makeBeetle(id);
 export const foeOf = id => cache[id] ||= makeFoe(id);
 export const bare = o => { o.traverse(x => { if (x.isMesh && x.userData.m) x.material = x.userData.m; }); o.position.set(0, 0, 0); return o; };
-export const model = (k, kind = 'kabuto') => k === 'pupa' ? cache['pupa-' + kind] ||= makePupa(kind) : cache[k] ||= makeLarva(k === 'prepupa');
+export const model = (k, kind = 'kabuto') => k === 'pupa' ? cache['pupa-' + kind] ||= makePupa(kind) : cache[k + '-' + kind] ||= makeLarva(k === 'prepupa', kind);
 const shown = new THREE.Group(); scene.add(shown);
 export function put(...o) { shown.clear(); for (const x of o) shown.add(x); }
 export function place(where) {

@@ -80,12 +80,22 @@ function under(pre, N) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t;
 }
 
-export function makeLarva(pre) {                       // pre = true 是前蛹：變黃、變皺、身體伸直
+// 四種幼蟲的差別（依飼養者與動物園雜誌的網路資料，還沒有專家確認）
+// head 頭殼 [底色, 前端, 蛻裂線]、round 頭多圓、hair 體毛多寡、spir 氣孔大小、slit 肛門開口 h 橫 v 直、rear 後半身多膨大、size 大小、plate 氣孔前的紅褐色小硬片
+const LARVA = {
+  kabuto:   { head: ['#3a1a0c', '#160804', '#6e3a18'], round: 0, hair: 1.35, spir: 1.25, slit: 'h', rear: 0, size: 1 },
+  hercules: { head: ['#351408', '#120603', '#7a3212'], round: 0, hair: 1, spir: 1.15, slit: 'h', rear: .04, size: 1.14, plate: true },
+  titanus:  { head: ['#c8692a', '#6a2a0c', '#e8a45c'], round: .04, hair: .5, spir: .8, slit: 'v', rear: 0, size: .88 },
+  siva:     { head: ['#cb8a3a', '#7a4418', '#e6bc78'], round: .13, hair: .5, spir: .8, slit: 'v', rear: .2, size: .92 },
+};
+const skinMap = {};                                     // 皮下的紋路四種共用，省記憶體
+export function makeLarva(pre, kind = 'kabuto') {      // pre = true 是前蛹：變黃、變皺、身體伸直（舊皮還在，頭的顏色和幼蟲一樣）
+  const K = LARVA[kind] || LARVA.kabuto;
   const g = new THREE.Group(), span = pre ? 2.3 : 4.3, Rd = pre ? 1.05 : .7, N = 12;
-  const m = flesh('#ffffff', { map: under(pre, N), normalMap: folds, normalScale: new THREE.Vector2(pre ? .85 : .52, pre ? .85 : .52), clearcoatNormalMap: folds, clearcoatNormalScale: new THREE.Vector2(.28, .28), emissive: pre ? '#7a4412' : '#8a6a44', emissiveIntensity: .1, roughness: pre ? .52 : .46, clearcoat: pre ? .24 : .5, clearcoatRoughness: pre ? .42 : .27, glow: pre ? '#ff9a4a' : '#ffb488', back: .22 });
+  const m = flesh('#ffffff', { map: skinMap[pre] ||= under(pre, N), normalMap: folds, normalScale: new THREE.Vector2(pre ? .85 : .52, pre ? .85 : .52), clearcoatNormalMap: folds, clearcoatNormalScale: new THREE.Vector2(.28, .28), emissive: pre ? '#7a4412' : '#8a6a44', emissiveIntensity: .1, roughness: pre ? .52 : .46, clearcoat: pre ? .24 : .5, clearcoatRoughness: pre ? .42 : .27, glow: pre ? '#ff9a4a' : '#ffb488', back: .22 });
   const am = Array.from({ length: N + 2 }, (_, i) => .8 + .45 * Math.abs(n3(i * 1.7, 2, 9)));                     // 每節的皺褶深淺不同
   const cv = t => { const a = -span / 2 + span * t; return V(0, Math.sin(a) * Rd * 1.05, -Math.cos(a) * Rd); };
-  const env = t => (pre ? .37 : .4) * (1 + .1 * Math.sin(t * Math.PI) + (pre ? 0 : .06) * smooth(.4, .15, t)) * (1 - .3 * smooth(.72, 1, t)) * (1 + (pre ? .02 : .1) * bell(t, .12, .13)) * Math.max(0, 1 - ((.11 - Math.min(t, .11)) / .11) ** 2.3) ** .5 * Math.max(0, 1 - (Math.max(0, t - .955) / .045) ** 2 * .6);
+  const env = t => (pre ? .37 : .4) * (1 + K.rear * (pre ? .6 : 1) * smooth(.56, .22, t)) * (1 + .1 * Math.sin(t * Math.PI) + (pre ? 0 : .06) * smooth(.4, .15, t)) * (1 - .3 * smooth(.72, 1, t)) * (1 + (pre ? .02 : .1) * bell(t, .12, .13)) * Math.max(0, 1 - ((.11 - Math.min(t, .11)) / .11) ** 2.3) ** .5 * Math.max(0, 1 - (Math.max(0, t - .955) / .045) ** 2 * .6);
   const rad = (t, a) => {
     const back = .5 + .5 * Math.cos(a), sw = smooth(.27, .2, t);                      // sw：尾端圓鼓、沒有皺褶
     const seg = t * N, f = seg - Math.floor(seg), k = Math.abs(Math.sin(Math.PI * seg));
@@ -98,12 +108,13 @@ export function makeLarva(pre) {                       // pre = true 是前蛹�
     return env(t) * r;
   };
   const W0 = new THREE.Color(pre ? '#dcbc7c' : '#efe4d0'), W1 = new THREE.Color(pre ? '#a86a2c' : '#bd9468'), G0 = new THREE.Color(pre ? '#b98a4c' : '#85776a'), G1 = new THREE.Color(pre ? '#7d4e24' : '#40332b');
-  const col = (t, a) => {
+  const SL = new THREE.Color('#2a140a'), col = (t, a) => {
     const k = Math.abs(Math.sin(Math.PI * t * N)), back = Math.cos(a), f = t * N - Math.floor(t * N), q = W0.clone().lerp(W1, Math.min(1, (1 - k ** .42) * 1.15 + .4 * (bell(f, .34, .05) + bell(f, .68, .055)) * smooth(-.2, .7, back) * smooth(.2, .3, t)));
     q.lerp(W1, .16 * (.5 + .5 * n3(back * 4, Math.sin(a) * 4, t * 22))); q.lerp(W1, .3 * smooth(-.3, -.95, back) * smooth(.4, .8, t));
     const rear = smooth(.36, .13, t + .03 * n3(back * 3, Math.sin(a) * 3, t * 12)); q.lerp(G0, rear * (pre ? .4 : .8) * (1 - .55 * smooth(.07, .0, t)));
     q.lerp(G1, (pre ? .4 : .72) * smooth(.37, .15, t) * smooth(.0, .06, t) * smooth(-.1, .5, .4 + n3(back * 2.4, Math.sin(a) * 2.4, t * 14)));    // 透出來的黑色腸道
     q.lerp(G0, .28 * bell(back, 1, .05) * smooth(.95, .7, t));                       // 背血管
+    if (t < .07) { const R0 = rad(t, a), d = R0 * (K.slit === 'h' ? back : Math.sin(a)); q.lerp(SL, .85 * bell(d, 0, .016) * smooth(.2, .15, R0)); q.lerp(W1, .45 * bell(Math.abs(d), .05, .025) * smooth(.24, .16, R0)); }      // 肛門開口
     return q;
   };
   const sk = skin(cv, rad, col), ring = sk.userData.ring; add(g, sk, m);
@@ -111,15 +122,15 @@ export function makeLarva(pre) {                       // pre = true 是前蛹�
   // 頭殼：蛻裂線、大顎、觸角
   const a1 = span / 2, H = new THREE.Group(), e = cv(1), k0 = pre ? .06 : .1; H.position.set(0, e.y + Math.cos(a1) * k0, e.z + Math.sin(a1) * k0); g.add(H); H.rotation.x = pre ? .7 : 2.0;
   const hd = inCave(shell('#ffffff', { roughness: .5, clearcoat: .55, clearcoatRoughness: .24, vertexColors: true, roughnessMap: wear, bumpScale: 1.1 }));
-  const h0 = new THREE.Color('#5e2a10'), h1 = new THREE.Color('#2a1006'), h2 = new THREE.Color('#a5561c');
-  const hp = [ball([0, 0, 0], [.255, .225, .21]), ball([0, .05, .1], [.17, .13, .12]), ball([0, -.07, .19], [.12, .06, .07], { k: .04 }), ball([0, -.1, .26], [.085, .035, .05], { k: .02 })];
+  const [h0, h1, h2] = K.head.map(c => new THREE.Color(c)), rd = 1 + K.round;
+  const hp = [ball([0, 0, 0], [.255 * (1 + K.round * .4), .225 * rd, .21 * rd]), ball([0, .05 * (1 - K.round * 2), .1], [.17 * rd, .13 * rd, .12]), ball([0, -.07, .19], [.12, .06, .07], { k: .04 }), ball([0, -.1, .26], [.085, .035, .05], { k: .02 })];
   both(s => hp.push(ball([s * .16, -.09, .13], [.075, .07, .08], { k: .04 })));
   add(H, sculpt(hp, { h: .016, col: (x, y, z) => h0.clone().lerp(h1, Math.min(1, Math.max(0, smooth(.08, .3, z) * .85 + .3 * n3(x * 9, y * 9, z * 9) + .3 * smooth(-.02, -.2, y)))).lerp(h2, .55 * bell(Math.abs(x) - Math.max(0, z) * .55, 0, .009) * smooth(0, .1, y) + .3 * smooth(-.08, -.2, z)), mod: (x, y, z) => .006 * bell(Math.abs(x) - Math.max(0, z) * .55, 0, .008) * smooth(0, .1, y) + .004 * n3(x * 20, y * 20, z * 20) }), hd);
   const jaw = []; both(s => { jaw.push(curve(mir([[.15, -.1, .16], [.155, -.13, .28], [.06, -.145, .37]], s), [.07, .055, .016], { flat: .8, k: .02, n: 10 }), curve(mir([[.13, -.13, .27], [.05, -.14, .3]], s), [.035, .012], { k: .03, n: 4 })); });
   add(H, sculpt(jaw, { h: .013, col: () => '#0d0503' }), hd);
   const small = [], hairs = []; both(s => { small.push(paint(tube(mir([[.18, -.04, .13], [.25, -.03, .22], [.25, -.05, .32]], s), [.02, .016, .02, .014, .017, .007], { n: 20, s: 8 }), '#8a4a1c'), paint(tube(mir([[.08, -.16, .16], [.1, -.2, .24]], s), [.022, .014, .006], { n: 8, s: 8 }), '#8a4a1c')); });
   add(H, merge(small), hd);
-  const hh = []; for (let i = 0; i < 90; i++) { const a = R(0, 6.28), b = R(-.2, 1.2), d = [Math.cos(a) * Math.cos(b), Math.sin(a) * Math.cos(b), Math.sin(b)]; hh.push([[d[0] * .245, d[1] * .23, d[2] * .215], d, R(.05, .12), .002]); }
+  const hh = []; for (let i = 0; i < 90; i++) { if (Math.random() > K.hair) continue; const a = R(0, 6.28), b = R(-.2, 1.2), d = [Math.cos(a) * Math.cos(b), Math.sin(a) * Math.cos(b), Math.sin(b)]; hh.push([[d[0] * .245, d[1] * .23, d[2] * .215], d, R(.05, .12), .002]); }
   const hairM = inCave(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .42, side: THREE.DoubleSide, emissive: '#5a2c08', emissiveIntensity: .35 }));
   add(H, fur(hh, '#c07a30'), hairM);
 
@@ -134,16 +145,17 @@ export function makeLarva(pre) {                       // pre = true 是前蛹�
   add(g, merge(L), flesh('#ffffff', { tri: 2.6, amp: .4, roughness: .4, clearcoat: .45, clearcoatRoughness: .26, glow: '#ff9a50', back: .16 }));
 
   // 氣孔：C 形的褐色環
-  const S = []; both(s => { for (let i = 0; i < N; i++) { if (i === 10) continue; const t = (i + (i ? .5 : .95)) / N; if (t > .97) continue; const a = s * 1.5, p = ring(t, a), c = cv(t), o = p.clone().sub(c).normalize(), d = cv(t + .01).sub(cv(t - .01)).normalize(), w = V().crossVectors(o, d).normalize(), r = i < 2 ? .036 : .03; p.addScaledVector(o, -.006);
+  const S = []; both(s => { for (let i = 0; i < N; i++) { if (i === 10) continue; const t = (i + (i ? .5 : .95)) / N; if (t > .97) continue; const a = s * 1.5, p = ring(t, a), c = cv(t), o = p.clone().sub(c).normalize(), d = cv(t + .01).sub(cv(t - .01)).normalize(), w = V().crossVectors(o, d).normalize(), r = (i < 2 ? .036 : .03) * K.spir; p.addScaledVector(o, -.006);
+    if (K.plate && t < .94) for (const u of [-1, 1]) { const g0 = blob(.017, .017, .017, { su: 10, sv: 6 }), c0 = ring(t + .021, a + u * .085), c1 = cv(t + .021); c0.addScaledVector(c0.clone().sub(c1).normalize(), -.011); g0.translate(c0.x, c0.y, c0.z); S.push(paint(g0, '#8a3a18')); }
     S.push(paint(tube(Array.from({ length: 9 }, (_, j) => { const b = .5 + j / 8 * 5.3; return p.clone().addScaledVector(d, Math.cos(b) * r * .75).addScaledVector(w, Math.sin(b) * r); }), [.0075, .0105, .0075], { n: 20, s: 7 }), '#7d4119'));
     const dot = blob(.017, .017, .017, { su: 10, sv: 6 }); dot.translate(p.x - o.x * .009, p.y - o.y * .009, p.z - o.z * .009); S.push(paint(dot, '#c08a4e')); } });
   add(g, merge(S), hd);
   // 全身細毛，尾端腹面最密
   const hr = (t, a, l, w = .0024) => { const p = ring(t, a), o = p.clone().sub(cv(t)).normalize(); hairs.push([[p.x, p.y, p.z], [o.x + R(-.35, .35), o.y + R(-.35, .35), o.z + R(-.35, .35)], l, w]); };
-  for (let i = 0; i < (pre ? 620 : 1150); i++) hr(R(.03, .97), R(0, 6.28), .035 + .13 * Math.random() ** 1.8, .0017);
-  for (let i = 0; i < 320; i++) hr(R(.01, .1), Math.PI + R(-1.3, 1.3), R(.04, .1), .0022);
+  for (let i = 0; i < (pre ? 620 : 1150) * K.hair; i++) hr(R(.03, .97), R(0, 6.28), .035 + .13 * Math.random() ** 1.8, .0017);
+  for (let i = 0; i < 320 * K.hair; i++) hr(R(.01, .1), Math.PI + R(-1.3, 1.3), R(.04, .1), .0022);
   add(g, fur(hairs, pre ? '#b87a34' : '#cf9a50', .12), hairM).castShadow = false;
-  return g;
+  const out = new THREE.Group(); g.scale.setScalar(K.size); g.position.y = Math.max(0, K.size - 1); out.add(g); return out;
 }
 
 export function makePupa(kind = 'kabuto') {           // 角或大顎依品種不同                           // 直立、腹面朝 +Z
