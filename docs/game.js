@@ -283,6 +283,7 @@ async function battle() {
     }
     draw(); await wait(1.15); if (await over()) break;
   }
+  tell.textContent = ''; panel.style.visibility = 'hidden';                 // 勝負已分：提示和按鈕都收起來，免得以為還要繼續點
   const won = hp.foe <= 0; hum(0); music(null); shout(won ? '守住了！' : '樹液被搶走了…', won ? B.bye : `${A.name}回去休息了`); snd(won ? wave === WAVES.length - 1 ? 'win' : 'clear' : 'lose');
   await (won ? leave() : retreat());
   const w = won ? me : foe, wx = w.g.position.x; await anim(.6, t => { w.g.position.x = wx * (1 - t) - (won ? t * .5 : 0); w.p.open = t; });
@@ -431,7 +432,7 @@ async function battle() {
       for (const f of [me, foe]) { f.p.walk = .8; f.p.crouch = .5; f.g.position.x = to(f, seen) + (f === me && to.length > 1 ? 0 : seen * 1.1) + j; }
       bar.style.width = 50 + seen * 50 + '%'; box.style.setProperty('--left', clamp(left / T.sec, 0, 1));
     }
-    box.remove(); panel.classList.remove('busy'); quiet = performance.now() + 900; snd('clash', { power: .8 }); return pos > 0;          // 還在連點的手指別誤觸「先離開」
+    box.remove(); panel.classList.remove('busy'); tell.textContent = ''; quiet = performance.now() + 900; snd('clash', { power: .8 }); return pos > 0;          // 還在連點的手指別誤觸「先離開」
   }
 }
 // 樹液補給站：答對回血，下一次成功攻擊 1.5 倍；答錯不扣分，只看解說
