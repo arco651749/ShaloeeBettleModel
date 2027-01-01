@@ -228,16 +228,18 @@ async function battle() {
     await anim(.45, t => { me.p.open = 1 - t; me.p.crouch = .8 * (1 - t); }); panel.classList.remove('cine'); aim(.09); await rest(.3); await wait(.5);
   };
   // 對手認輸：翻身站好，轉身離開。會飛的飛走，其他的沿著樹幹爬走
+  const HURRY = 1.5; let haste = 0;                                         // 落荒而逃的速度（倍）；haste：動作時鐘多走的秒數，腳步和翅膀才會一起變快
   const leave = async () => {
+    const anim2 = (d, f) => { let was = 0; return anim(d / HURRY, t => { haste += (t - was) * d * (1 - 1 / HURRY); was = t; f(t); }); };
     const p = foe.g.position, r = foe.g.rotation, fly = foeId === 'hornet' || foeId === 'mantis', wide = cine();
-    look({ w: wide ? 11 : 8.5, h: wide ? 5 : 6, e: .36, a: wide ? -.3 : -.6, tx: .8, ty: fly ? 1.3 : .7, ease: .07 }); await rest(.7); snd(foeId, { power: .5 }); await wait(.3);
+    look({ w: wide ? 11 : 8.5, h: wide ? 5 : 6, e: .36, a: wide ? -.3 : -.6, tx: .8, ty: fly ? 1.3 : .7, ease: .07 }); await rest(.7 / HURRY); snd(foeId, { power: .5 }); await wait(.3 / HURRY);
     const x0 = p.x; hum(fly ? .8 : .4);
-    if (foeId === 'ants') await anim(2.8, () => { foe.p.leave = 1; });          // 每一隻自己掉頭
-    else if (foeId === 'centipede') await anim(3.4, t => { foe.p.walk = 1; foe.p.leave = t * 1.2 + t * t * 8; p.x = x0 + .9 * Math.min(1, t * 4); });
+    if (foeId === 'ants') await anim2(2.8, () => { foe.p.leave = 1; });          // 每一隻自己掉頭
+    else if (foeId === 'centipede') await anim2(3.4, t => { foe.p.walk = 1; foe.p.leave = t * 1.2 + t * t * 8; p.x = x0 + .9 * Math.min(1, t * 4); });
     else {
-      await anim(.6, t => { const e = t * t * (3 - 2 * t); r.y = Math.PI * e; foe.p.walk = fly && foeId === 'hornet' ? 0 : 1 - t * .3; if (foeId === 'hornet') p.y = .5 * e; });
-      if (fly) { snd('dash'); fx.leaves(6); const y0 = p.y; await anim(1.9, t => { foe.p.walk = 0; foe.p.leave = Math.min(1, t * 6); p.set(x0 + 11 * t * t, y0 + 1.2 * t + 4.2 * t * t, -1.6 * t * t + Math.sin(t * 7) * .15); r.z = .22 * Math.min(1, t * 3); }); }
-      else await anim(2.1, t => { foe.p.walk = 1; p.x = x0 + 2.5 * t + 7.5 * t * t; });
+      await anim2(.6, t => { const e = t * t * (3 - 2 * t); r.y = Math.PI * e; foe.p.walk = fly && foeId === 'hornet' ? 0 : 1 - t * .3; if (foeId === 'hornet') p.y = .5 * e; });
+      if (fly) { snd('dash'); fx.leaves(6); const y0 = p.y; await anim2(1.9, t => { foe.p.walk = 0; foe.p.leave = Math.min(1, t * 6); p.set(x0 + 11 * t * t, y0 + 1.2 * t + 4.2 * t * t, -1.6 * t * t + Math.sin(t * 7) * .15); r.z = .22 * Math.min(1, t * 3); }); }
+      else await anim2(2.1, t => { foe.p.walk = 1; p.x = x0 + 2.5 * t + 7.5 * t * t; });
     }
     hum(0); foe.g.visible = false; foe.p = {}; panel.classList.remove('cine'); aim(.09);
   };
@@ -248,7 +250,7 @@ async function battle() {
   if (globalThis.__test) __test.st = () => ({ me, foe, hp, max, honest: F.honest, gauge, round, wave, team: team.length, clock: S.clock, slow: S.slow, fill: v => { gauge = v; draw(); } });
   // 翻滾時以身體中心為軸（c 是中心高度），翻過來背才不會陷進樹皮
   const pv = new THREE.Vector3(), pq = new THREE.Quaternion(), pivot = f => f.b.position.set(0, -f.c, 0).add(pv.set(0, f.c, 0).applyQuaternion(pq.copy(f.g.quaternion).invert())), keep = f => { const o = (f.solid ||= solid(f.b))(f.g, f.c, f.sink); if (o) f.b.position.add(o.applyQuaternion(pq.copy(f.g.quaternion).invert())); };
-  S.tick = () => { pivot(me); pivot(foe); foe.g.updateMatrixWorld(true); poseBeetle(me.b, S.clock, me.p); poseFoe(fb, S.clock + 1, foe.p); if (me.g.visible) keep(me); if (foe.g.visible && foeId !== 'ants') keep(foe); };
+  S.tick = () => { pivot(me); pivot(foe); foe.g.updateMatrixWorld(true); poseBeetle(me.b, S.clock, me.p); poseFoe(fb, S.clock + 1 + haste, foe.p); if (me.g.visible) keep(me); if (foe.g.visible && foeId !== 'ants') keep(foe); };
   snd(foeId); hum(.35); me.g.visible = false; shout(B.boss ? '魔王出現！' : `${B.name}來了！`, B.intro); tell.textContent = '看對手的動作，選能贏牠的招式'; await rest(1.2); await wait(.7); await flyin('保護家園！');
   // 回合結尾：有人倒下就換隊友接力；分出勝負傳回 true
   const over = async () => {
